@@ -52,6 +52,14 @@
     }
     .icon-btn:hover { background: var(--primary-soft); color: var(--primary-2); }
     .menu-btn { display: none; border: 0; background: none; color: var(--text); }
+    /* ภาษา TH / EN */
+    .lang { display: inline-flex; flex: none; gap: 3px; padding: 3px; border-radius: 13px; background: var(--surface-3); }
+    .lang button {
+      min-width: 40px; height: 38px; padding: 0 9px; border: 0; border-radius: 10px; background: none;
+      color: var(--muted); font-size: .86rem; font-weight: 600; letter-spacing: .03em; cursor: pointer;
+    }
+    .lang button:hover { color: var(--primary-2); }
+    .lang button.on { background: var(--surface); color: var(--primary-2); box-shadow: 0 1px 4px rgba(17, 78, 122, .16); }
 
     /* เมนูด้านข้าง */
     .sidebar { display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); overflow: hidden auto; z-index: 15; }
@@ -147,6 +155,10 @@
     </div>
     <div class="top-actions">
       <span class="clock" id="clock"></span>
+      <div class="lang" id="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="th" title="ภาษาไทย">TH</button>
+        <button type="button" data-lang="en" title="English">EN</button>
+      </div>
       <button type="button" class="icon-btn" id="btn-reload" title="โหลดหน้านี้ใหม่" aria-label="โหลดหน้านี้ใหม่"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></button>
       <a class="icon-btn" id="btn-open" target="_blank" rel="noopener" title="เปิดหน้านี้ในแท็บใหม่" aria-label="เปิดหน้านี้ในแท็บใหม่"><svg class="ico" aria-hidden="true"><use href="#i-external"/></svg></a>
       <button type="button" class="icon-btn" id="btn-full" title="แสดงเต็มจอ" aria-label="แสดงเต็มจอ"><svg class="ico" aria-hidden="true"><use href="#i-full"/></svg></button>
@@ -165,27 +177,23 @@
 <script>
   /* =====================================================================
    * เมนูด้านข้าง — เพิ่ม/ลบ/สลับลำดับหัวข้อได้ที่นี่
-   *   title : ชื่อหัวข้อ (ภาษาอังกฤษ)   sub : คำอธิบายภาษาไทย
+   *   title : ชื่อหัวข้อ (ภาษาอังกฤษ)   sub : คำอธิบายภาษาไทย   subEn : คำอธิบายภาษาอังกฤษ (ตอนกด EN)
    *   icon  : board | map | chart | doc   url : หน้าที่จะแสดง (ต้องเป็นหน้าที่ยอมให้ฝังในกรอบได้)
    *   { divider: true } = เส้นคั่นหมวด
    * ===================================================================== */
   const MENU = [
     {
-      id: 'monitor', title: 'MONITORING CENTER', sub: 'ภาพรวมงานซ่อม Real-time', icon: 'board',
+      id: 'monitor', title: 'MONITORING CENTER', sub: 'ภาพรวมงานซ่อม Real-time', subEn: 'Real-time repair overview', icon: 'board',
       url: 'https://script.google.com/macros/s/AKfycbwOpoaH12S6oLyJKv4k8oZcjVZWWhvT7jGIKZkN9skCroJV9TEjktAQiEFtcwbbUIVA/exec',
-    },
-    {
-      // รายงาน Looker Studio: MAINTENANCE REPORT (KPI / Oil / Attendance ฯลฯ กดเปลี่ยนหน้าในรายงานได้)
-      id: 'kpi', title: 'KPI DASHBOARD', sub: 'รายงาน KPI ซ่อมบำรุง', icon: 'chart',
-      url: 'https://lookerstudio.google.com/embed/reporting/d6d10be2-363d-4726-b2b1-0dc940e9113b/page/p_dfqav3pszd',
     },
     { divider: true },
     {
       // หน้าผังใน Apps Script ของ Monitoring Center (?page=layout) — เครื่องเป็นสีแดงตามใบงานจริงในชีต
-      id: 'layout', title: 'PLANT LAYOUT', sub: 'ผังโรงงาน สถานะเครื่องจักร', icon: 'map',
+      id: 'layout', title: 'PLANT LAYOUT', sub: 'ผังโรงงาน สถานะเครื่องจักร', subEn: 'Factory map · machine status', icon: 'map',
       url: 'https://script.google.com/macros/s/AKfycbwOpoaH12S6oLyJKv4k8oZcjVZWWhvT7jGIKZkN9skCroJV9TEjktAQiEFtcwbbUIVA/exec?page=layout',
     },
-    // เพิ่มหัวข้อใหม่: { id: 'ชื่อไม่ซ้ำ', title: '...', sub: '...', icon: 'board|map|chart|doc', url: '...' },
+    // ตัวอย่างการเพิ่มหัวข้อ เช่น รายงาน Looker Studio (ใช้ลิงก์ "ฝังรายงาน" จาก Looker Studio):
+    // { id: 'kpi', title: 'KPI DASHBOARD', sub: 'รายงาน KPI', subEn: 'KPI report', icon: 'chart', url: 'https://lookerstudio.google.com/embed/reporting/....' },
   ];
 
   (function () {
@@ -199,24 +207,98 @@
     if (over) items.find(m => m.id === 'layout').url = over;
 
     const ico = n => `<svg class="ico" aria-hidden="true"><use href="#i-${n}"/></svg>`;
-    $('#nav').innerHTML = MENU.map(m => m.divider ? '<div class="divider" role="separator"></div>' : `
-      <button type="button" class="nav-btn" data-id="${m.id}" title="${m.title} · ${m.sub}">
-        ${ico(m.icon)}<span class="nav-text"><span class="nav-title">${m.title}</span><span class="nav-sub">${m.sub}</span></span>
-      </button>`).join('');
+
+    // ---------- ภาษา TH / EN — ส่งต่อให้หน้าที่ฝังอยู่ด้วย (ผังโรงงานเปลี่ยนภาษาตาม) ----------
+    let lang = 'th';
+    try { if (localStorage.getItem('mmc.lang') === 'en') lang = 'en'; } catch (e) { /* ignore */ }
+    const L = (th, en) => (lang === 'en' ? en : th);
+    const subOf = m => L(m.sub, m.subEn || m.sub);
+    const loadingText = m => L(`กำลังโหลด ${m.title}…`, `Loading ${m.title}…`);
+
+    function renderNav() {
+      $('#nav').innerHTML = MENU.map(m => m.divider ? '<div class="divider" role="separator"></div>' : `
+        <button type="button" class="nav-btn" data-id="${m.id}" title="${m.title} · ${subOf(m)}">
+          ${ico(m.icon)}<span class="nav-text"><span class="nav-title">${m.title}</span><span class="nav-sub">${subOf(m)}</span></span>
+        </button>`).join('');
+      if (current) markNav(current.id);
+    }
+    function markNav(id) {
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        const on = b.dataset.id === id;
+        b.classList.toggle('active', on);
+        if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
+    }
 
     const frames = new Map();       // เก็บกรอบที่เปิดแล้วไว้ สลับกลับมาไม่ต้องโหลดใหม่
     let current = null;
+
+    /** ส่งภาษาให้หน้าในกรอบ (รวมกรอบซ้อนข้างใน เช่น หน้าของ Apps Script) */
+    function sendLang(w) {
+      try { w.postMessage({ mtnLang: lang, mtnHost: 1 }, '*'); } catch (e) { /* ignore */ }   // mtnHost: หน้าในกรอบซ่อนปุ่มภาษาของตัวเอง
+      try { for (let i = 0; i < w.frames.length; i++) sendLang(w.frames[i]); } catch (e) { /* ignore */ }
+    }
+    const broadcast = () => frames.forEach(f => { if (f.iframe.contentWindow) sendLang(f.iframe.contentWindow); });
+    /** ข้อความมาจากหน้าในกรอบของเว็บนี้ไหม */
+    function fromOurFrame(w) {
+      for (let x = w, i = 0; x && i < 8; i++) {
+        for (const f of frames.values()) if (x === f.iframe.contentWindow) return true;
+        if (x === x.parent) break;
+        x = x.parent;
+      }
+      return false;
+    }
+
+    function applyLang() {
+      document.documentElement.lang = lang;
+      document.querySelectorAll('#lang button').forEach(b => {
+        const on = b.dataset.lang === lang;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+      $('.brand-text small').textContent = L('ศูนย์ติดตามงานซ่อมบำรุง', 'Maintenance work tracking');
+      const label = (sel, th, en) => { const el = $(sel); el.title = L(th, en); el.setAttribute('aria-label', el.title); };
+      label('#btn-reload', 'โหลดหน้านี้ใหม่', 'Reload this page');
+      label('#btn-open', 'เปิดหน้านี้ในแท็บใหม่', 'Open in a new tab');
+      label('#btn-full', 'แสดงเต็มจอ', 'Full screen');
+      $('#btn-menu').setAttribute('aria-label', L('เปิดเมนู', 'Open menu'));
+      $('#nav').setAttribute('aria-label', L('เมนูหลัก', 'Main menu'));
+      renderNav();
+      for (const [id, f] of frames) f.loading.querySelector('span').textContent = loadingText(items.find(m => m.id === id));
+    }
+    function setLang(v) {
+      v = v === 'en' ? 'en' : 'th';
+      if (v !== lang) {
+        lang = v;
+        try { localStorage.setItem('mmc.lang', lang); } catch (e) { /* ignore */ }
+        applyLang();
+        setCollapsed(app.classList.contains('collapsed'));
+        clock();
+      }
+      broadcast();
+    }
+    $('#lang').addEventListener('click', e => {
+      const b = e.target.closest('[data-lang]');
+      if (b) setLang(b.dataset.lang);
+    });
+    window.addEventListener('message', e => {
+      const d = e.data;
+      if (!d || typeof d !== 'object' || !e.source || !fromOurFrame(e.source)) return;
+      if (d.mtnLangAsk) sendLang(e.source);                              // หน้าในกรอบเพิ่งโหลด: ขอภาษาที่เลือกไว้
+      if (d.mtnLang === 'th' || d.mtnLang === 'en') setLang(d.mtnLang);  // กดปุ่มภาษาในหน้าผัง → เปลี่ยนทั้งเว็บ
+    });
 
     function frameFor(m) {
       let f = frames.get(m.id);
       if (f) return f;
       const wrap = document.createElement('div');
-      wrap.innerHTML = `<div class="loading"><div class="spinner"></div><span>กำลังโหลด ${m.title}…</span></div>`;
+      wrap.innerHTML = `<div class="loading"><div class="spinner"></div><span></span></div>`;
       const loading = wrap.firstElementChild;
+      loading.querySelector('span').textContent = loadingText(m);
       const iframe = document.createElement('iframe');
       iframe.title = m.title;
       iframe.allow = 'fullscreen; clipboard-write';
-      iframe.addEventListener('load', () => loading.remove());
+      iframe.addEventListener('load', () => { loading.remove(); sendLang(iframe.contentWindow); });
       iframe.src = m.url;
       stage.append(iframe, loading);
       f = { iframe, loading };
@@ -232,11 +314,7 @@
         f.iframe.hidden = fid !== m.id;
         if (f.loading.isConnected) f.loading.hidden = fid !== m.id;
       }
-      document.querySelectorAll('.nav-btn').forEach(b => {
-        const on = b.dataset.id === m.id;
-        b.classList.toggle('active', on);
-        if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-      });
+      markNav(m.id);
       $('#btn-open').href = m.url;
       document.title = `${m.title} · Maintenance Monitoring Center`;
       current = m;
@@ -252,7 +330,7 @@
     function setCollapsed(c) {
       app.classList.toggle('collapsed', c);
       const b = $('#btn-collapse');
-      b.title = c ? 'ขยายเมนู' : 'ย่อเมนู';
+      b.title = c ? L('ขยายเมนู', 'Expand menu') : L('ย่อเมนู', 'Collapse menu');
       b.setAttribute('aria-label', b.title);
     }
 
@@ -281,9 +359,10 @@
       if (f && f.iframe.requestFullscreen) f.iframe.requestFullscreen().catch(() => {});
     });
 
-    const clock = () => {
-      $('#clock').textContent = new Date().toLocaleString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    };
+    function clock() {
+      $('#clock').textContent = new Date().toLocaleString(L('th-TH', 'en-GB'), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+    applyLang();
     clock();
     setInterval(clock, 20000);
 
