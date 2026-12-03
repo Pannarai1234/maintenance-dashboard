@@ -243,15 +243,26 @@
       try { for (let i = 0; i < w.frames.length; i++) sendLang(w.frames[i]); } catch (e) { /* ignore */ }
     }
     const broadcast = () => frames.forEach(f => { if (f.iframe.contentWindow) sendLang(f.iframe.contentWindow); });
-    /** ข้อความมาจากหน้าในกรอบของเว็บนี้ไหม */
-    function fromOurFrame(w) {
+    /** กรอบของเว็บนี้ที่ส่งข้อความมา (รวมหน้าที่ซ้อนอยู่ข้างใน) — ไม่ใช่ของเรา = null */
+    function frameOf(w) {
       for (let x = w, i = 0; x && i < 8; i++) {
-        for (const f of frames.values()) if (x === f.iframe.contentWindow) return true;
+        for (const f of frames.values()) if (x === f.iframe.contentWindow) return f;
         if (x === x.parent) break;
         x = x.parent;
       }
-      return false;
+      return null;
     }
+    const fromOurFrame = w => !!frameOf(w);
+    /** ส่งข้อความให้หน้าในกรอบ รวมกรอบซ้อนข้างใน */
+    function postAll(w, msg) {
+      try { w.postMessage(msg, '*'); } catch (e) { /* ignore */ }
+      try { for (let i = 0; i < w.frames.length; i++) postAll(w.frames[i], msg); } catch (e) { /* ignore */ }
+    }
+    // เต็มจอ: หน้าผังขอให้เว็บนี้ขยายกรอบเต็มจอ (Chrome จะแสดงชื่อเว็บนี้ แทนโดเมนยาว ๆ ของ Apps Script)
+    document.addEventListener('fullscreenchange', () => {
+      const on = !!document.fullscreenElement;
+      frames.forEach(f => { if (f.iframe.contentWindow) postAll(f.iframe.contentWindow, { mtnFullState: on }); });
+    });
 
     function applyLang() {
       document.documentElement.lang = lang;
@@ -290,6 +301,11 @@
       if (!d || typeof d !== 'object' || !e.source || !fromOurFrame(e.source)) return;
       if (d.mtnLangAsk) sendLang(e.source);                              // หน้าในกรอบเพิ่งโหลด: ขอภาษาที่เลือกไว้
       if (d.mtnLang === 'th' || d.mtnLang === 'en') setLang(d.mtnLang);  // กดปุ่มภาษาในหน้าผัง → เปลี่ยนทั้งเว็บ
+      if (d.mtnFull === true) {                                          // กดเต็มจอในหน้าผัง → ขยายกรอบนั้นเต็มจอ
+        const f = frameOf(e.source);
+        if (f && f.iframe.requestFullscreen && !document.fullscreenElement) f.iframe.requestFullscreen().catch(() => {});
+      }
+      if (d.mtnFull === false && document.fullscreenElement) document.exitFullscreen().catch(() => {});
     });
 
     function frameFor(m) {
