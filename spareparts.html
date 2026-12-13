@@ -133,7 +133,7 @@ const STOCK_DATE = "20-05-2564";   // วันที่ของยอด Stock
 const SHEET_CSV_URL = "";
 /* อัตโนมัติ (แนะนำ): วาง URL เว็บแอป Apps Script (ลงท้าย /exec) ที่นี่
    ข้อมูล สต็อก สีสถานะ และโน้ต จะดึงจาก Google Sheet สด ๆ ทุก 5 นาที */
-const API_URL = "";
+const API_URL = "https://script.google.com/macros/s/AKfycbxI1x7hfiEBG-0QvsZkkHREZP_67sOC68e_qznQ_-KQbj9C5Odb-mni7Wb83tYpBAEo/exec";
 
 const STATUS = {
   consign: {label:"Consign เติมอัตโนมัติ", color:"var(--s-consign)"},
@@ -286,6 +286,7 @@ document.getElementById("q").oninput=()=>{LIMIT=120;render();}; machine.onchange
 
 /* เปิดจากลิงก์ ?q=7-00-0001 ได้ */
 const pq=new URLSearchParams(location.search).get("q"); if(pq) document.getElementById("q").value=pq;
+if(window!==window.top){ const b=document.querySelector(".back"); if(b) b.style.display="none"; } // ซ่อนปุ่มกลับเมื่อเปิดในแดชบอร์ด
 load();
 setInterval(()=>{ if((API_URL||SHEET_CSV_URL) && !modal.classList.contains("open")) load(); }, 5*60*1000); // รีเฟรชทุก 5 นาที (สำหรับจอทีวี)
 </script>
