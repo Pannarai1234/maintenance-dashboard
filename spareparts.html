@@ -119,7 +119,7 @@
 const tabs=document.getElementById("tabs"), machine=document.getElementById("machine"), sort=document.getElementById("sort"),
       chips=document.getElementById("chips"), grid=document.getElementById("grid"),
       count=document.getElementById("count"), modal=document.getElementById("modal"), sheet=document.getElementById("sheet");
-let LIMIT=120, LIVE="";
+let LIMIT=120, LIVE="", LIVEMSG="";
 /* =====================================================================
    แหล่งข้อมูล
    - หลัก: data/spareparts.json (แปลงจาก MACHINE SPARE PART CODE + OIL SPARE PART CODE)
@@ -189,18 +189,27 @@ async function load(){
     if(d){ for(const [k,v] of Object.entries(x)) if(v!=="" && v!=null && k!=="image") d[k]=v; if(x.image) d.image=x.image; }
     else { const n=Object.assign({category:"machine"},x); DATA.push(n); byId[n.item]=n; }
   });
+  prep(); buildFilters(); render();           // แสดงข้อมูลเดิมทันที ไม่ต้องรอ
   if(API_URL){
-    try{ const j=await (await fetch(API_URL+"?t="+Date.now())).json(); const it=j.items||[]; if(it.length){ merge(it); const seen=new Set(it.map(x=>String(x.item).trim())); DATA=DATA.filter(d=>seen.has(d.item)); } LIVE=j.updated; }
-    catch(e){ console.error(e); }
+    LIVEMSG="⏳ กำลังดึงข้อมูลสดจาก Google Sheet…"; render();
+    try{
+      const ctl=new AbortController(), t=setTimeout(()=>ctl.abort(),40000);
+      const j=await (await fetch(API_URL+"?t="+Date.now(),{signal:ctl.signal})).json(); clearTimeout(t);
+      const it=j.items||[];
+      if(it.length){ merge(it); const seen=new Set(it.map(x=>String(x.item).trim())); DATA=DATA.filter(d=>seen.has(d.item)); LIVE=j.updated; LIVEMSG=""; }
+      else LIVEMSG="⚠️ Google Sheet ส่งข้อมูลมาว่างเปล่า (แสดงข้อมูลเดิม)";
+    }catch(e){ console.error(e); LIVEMSG="⚠️ ดึงข้อมูลสดไม่สำเร็จ (แสดงข้อมูลเดิม ณ "+STOCK_DATE+")"; }
   }
   if(SHEET_CSV_URL){
     try{ const r=await fetch(SHEET_CSV_URL+(SHEET_CSV_URL.includes("?")?"&":"?")+"t="+Date.now()); merge(parseCSV(await r.text())); LIVE=LIVE||new Date().toISOString(); }
     catch(e){ console.error(e); }
   }
+  prep();
+  const keepM=machine.value; buildFilters(); machine.value=keepM; render();
+}
+function prep(){
   DATA=DATA.filter(d=>d.item);
   DATA.forEach(d=>{ for(const k of ["description","section","machine","consumption","min","max","stock","price","status","replace","note","image"]) d[k]=d[k]??""; d.status=String(d.status).toLowerCase(); });
-  const keepQ=document.getElementById("q").value, keepM=machine.value;
-  buildFilters(); machine.value=keepM; render();
 }
 
 function buildFilters(){
@@ -233,7 +242,7 @@ function render(){
   if(sort.value==="low") list.sort((a,b)=>(num(a.stock)??1e9)-(num(b.stock)??1e9));
   else list.sort((a,b)=>(a.category||"").localeCompare(b.category||"")||a.item.localeCompare(b.item));
 
-  count.textContent=`แสดง ${list.length} จาก ${DATA.length} รายการ`+(LIVE?` · 🟢 ข้อมูลสดจาก Google Sheet (โหลดล่าสุด ${new Date(LIVE).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})})`:` · ยอดสต็อก ณ ${STOCK_DATE}`);
+  count.textContent=`แสดง ${list.length} จาก ${DATA.length} รายการ`+(LIVEMSG?` · ${LIVEMSG}`:LIVE?` · 🟢 ข้อมูลสดจาก Google Sheet (โหลดล่าสุด ${new Date(LIVE).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})})`:` · ยอดสต็อก ณ ${STOCK_DATE}`);
   const shown=list.slice(0,LIMIT);
   grid.innerHTML=list.length?shown.map(d=>{
     const s=STATUS[d.status], img=imgURL(d.image);
