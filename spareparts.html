@@ -61,6 +61,10 @@
   .tab small{background:#eef2f6;border-radius:99px;padding:1px 8px;font-size:12px;margin-left:4px}
   .more{grid-column:1/-1;justify-self:center;padding:12px 26px;border-radius:12px;border:1px solid var(--blue);background:#fff;color:var(--blue);font:inherit;font-weight:600;cursor:pointer}
   .card .img > span{display:flex}
+  .noimg{display:flex;flex-direction:column;align-items:center;gap:8px;padding:24px;text-align:center;color:var(--muted)}
+  .noimg p{margin:0}
+  .websearch{background:var(--blue);color:#fff;text-decoration:none;padding:10px 18px;border-radius:12px;font-weight:600}
+  .noimg small{font-size:12px;max-width:280px}
   .empty{text-align:center;color:var(--muted);padding:60px 0}
 
   /* หน้าต่างรายละเอียด */
@@ -178,6 +182,9 @@ function imgURL(u){
 const num=v=>v===""||v==null?null:Number(String(v).replace(/,/g,""));
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const isLow=d=>num(d.stock)!=null && num(d.min)!=null && num(d.stock)<=num(d.min);
+// คำค้นรูปจากเน็ต: เอารุ่น/ยี่ห้อจาก Description (ตัดภาษาไทยและเครื่องหมายออก)
+const webQ=d=>String(d.description).replace(/[\u0E00-\u0E7F].*$/,"").replace(/\(\s*NO USE\s*\)/i,"").replace(/[#"“”:]/g," ").replace(/\s+/g," ").trim();
+const imgSearch=d=>"https://www.google.com/search?tbm=isch&q="+encodeURIComponent(webQ(d));
 const PH=`<svg class="ph" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>`;
 
 async function load(){
@@ -217,7 +224,7 @@ function buildFilters(){
   tabs.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{ CAT=b.dataset.c; tabs.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b)); render(); });
   const ms=[...new Set(DATA.map(d=>d.machine).filter(Boolean))].sort();
   machine.innerHTML='<option value="">ทุกเครื่องจักร</option>'+ms.map(m=>`<option>${esc(m)}</option>`).join("");
-  chips.innerHTML=`<button class="chip" data-low="1">⚠️ ต่ำกว่าจุดสั่งซื้อ</button>`+
+  chips.innerHTML=`<button class="chip" data-low="1">⚠️ ต่ำกว่าจุดสั่งซื้อ</button><button class="chip" data-s="noimg">📷 ยังไม่มีรูป</button>`+
     Object.entries(STATUS).map(([k,s])=>`<button class="chip" data-s="${k}"><span class="dot" style="background:${s.color}"></span>${s.label}</button>`).join("");
   activeStatus.clear();
   chips.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{
@@ -230,12 +237,13 @@ function buildFilters(){
 function render(){
   const q=document.getElementById("q").value.trim().toLowerCase();
   const m=machine.value;
-  const st=[...activeStatus].filter(k=>k!=="low");
+  const st=[...activeStatus].filter(k=>k!=="low"&&k!=="noimg");
   let list=DATA.filter(d=>{
     if(CAT && d.category!==CAT) return false;
     if(m && d.machine!==m) return false;
     if(st.length && !st.includes(d.status)) return false;
     if(activeStatus.has("low") && !isLow(d)) return false;
+    if(activeStatus.has("noimg") && d.image) return false;
     if(q){ const hay=[d.item,d.description,d.machine,d.section,d.replace,d.note].join(" ").toLowerCase(); if(!q.split(/\s+/).every(w=>hay.includes(w))) return false; }
     return true;
   });
@@ -269,7 +277,7 @@ function openDetail(id){
   const pct=max?Math.min(100,(stock||0)/max*100):0;
   const row=(k,v)=>v!==""&&v!=null?`<dt>${k}</dt><dd>${esc(v)}</dd>`:"";
   sheet.innerHTML=`
-    <div class="pic">${img?`<img src="${esc(img)}" alt="">`:PH}</div>
+    <div class="pic">${img?`<img src="${esc(img)}" alt="">`:`<div class="noimg">${PH}<p>ยังไม่มีรูปของอะไหล่ตัวนี้</p><a class="websearch" href="${imgSearch(d)}" target="_blank" rel="noopener">🔍 ดูรูปจากเน็ต</a><small>ค้นด้วย: ${esc(webQ(d))}</small></div>`}</div>
     <div class="info">
       <button class="close" onclick="closeDetail()">×</button>
       ${s?`<span class="badge" style="position:static;background:${s.color}">${s.label}</span>`:""}
