@@ -216,7 +216,7 @@ async function load(){
 }
 function prep(){
   DATA=DATA.filter(d=>d.item);
-  DATA.forEach(d=>{ for(const k of ["description","section","machine","consumption","min","max","stock","price","status","replace","note","image"]) d[k]=d[k]??""; d.status=String(d.status).toLowerCase(); });
+  DATA.forEach(d=>{ for(const k of ["description","section","machine","consumption","min","max","stock","price","status","replace","note","image","location"]) d[k]=d[k]??""; d.status=String(d.status).toLowerCase(); });
 }
 
 function buildFilters(){
@@ -244,7 +244,7 @@ function render(){
     if(st.length && !st.includes(d.status)) return false;
     if(activeStatus.has("low") && !isLow(d)) return false;
     if(activeStatus.has("noimg") && d.image) return false;
-    if(q){ const hay=[d.item,d.description,d.machine,d.section,d.replace,d.note].join(" ").toLowerCase(); if(!q.split(/\s+/).every(w=>hay.includes(w))) return false; }
+    if(q){ const hay=[d.item,d.description,d.machine,d.section,d.replace,d.note,d.location].join(" ").toLowerCase(); if(!q.split(/\s+/).every(w=>hay.includes(w))) return false; }
     return true;
   });
   if(sort.value==="low") list.sort((a,b)=>(num(a.stock)??1e9)-(num(b.stock)??1e9));
@@ -285,7 +285,7 @@ function openDetail(id){
       <p class="d">${esc(d.description)}</p>
       <dl>
         ${row(LIVE?"คงเหลือ":`คงเหลือ (ณ ${STOCK_DATE})`,d.stock)}${row("Min (จุดสั่งซื้อ)",d.min)}${row("Max",d.max)}
-        ${row("ใช้/เดือน",d.consumption)}${row(d.category==="oil"?"จุดใช้งาน":"เครื่องจักร",d.machine)}${row("แผนก",d.section)}
+        ${row("ใช้/เดือน",d.consumption)}${row(d.category==="oil"?"จุดใช้งาน":"เครื่องจักร",d.machine)}${row("แผนก",d.section)}${row("จุดเบิก",d.location)}
         ${d.price?`<dt>ราคา/หน่วย</dt><dd>฿${Number(num(d.price)).toLocaleString()}</dd>`:""}
       </dl>
       ${max?`<div class="bar"><i style="width:${pct}%;background:${isLow(d)?"var(--s-pr)":"var(--s-control)"}"></i></div>
