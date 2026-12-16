@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maintenance Central Hub · 5S / Safety / Skill</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #eef5fc; --card: #fff; --soft: #f2f8fd; --line: #d6e7f4;
+    --text: #11324b; --muted: #50708a; --brand: #1f3fa0; --primary: #0b74ba;
+    --ok: #12a26b; --warn: #e8a317; --bad: #d93b3b; --pink: #d6337f;
+    --font: "IBM Plex Sans Thai", "Leelawadee UI", Tahoma, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 22px 24px 40px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .top h1 { margin: 0; font-size: 1.35rem; color: var(--brand); letter-spacing: .03em; }
+  .top p { margin: 2px 0 0; color: var(--muted); font-size: .88rem; }
+  .tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 14px; background: #dbeefc; }
+  .tabs button { border: 0; background: none; font: inherit; font-weight: 600; color: var(--muted); padding: 8px 16px; border-radius: 10px; cursor: pointer; }
+  .tabs button.on { background: #fff; color: var(--primary); box-shadow: 0 1px 4px rgba(17,78,122,.16); }
+  .embedded .tabs { display: none; }
+  .demo { display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: #fff4cc; border: 1px solid #f1d88a; color: #6b5200; font-size: .88rem; }
+  .demo.show { display: block; }
+  .err { display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: #fde8e8; border: 1px solid #f3b4b4; color: #8a1f1f; font-size: .88rem; }
+  .err.show { display: block; }
+  section.page { display: none; }
+  section.page.on { display: block; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin-bottom: 14px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; position: relative; overflow: hidden; }
+  .kpi::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c, var(--primary)); }
+  .kpi .lbl { font-size: .74rem; font-weight: 700; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .kpi .val { font-size: 2rem; font-weight: 700; margin-top: 4px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: .8rem; color: var(--muted); margin-top: 4px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); gap: 14px; margin-bottom: 14px; }
+  .grid2.even { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; min-width: 0; }
+  .card h3 { margin: 0 0 12px; font-size: .95rem; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .card h3 small { font-weight: 500; color: var(--muted); font-size: .78rem; }
+  .chart { position: relative; height: 260px; }
+  table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: .74rem; letter-spacing: .03em; padding: 8px 8px; border-bottom: 1px solid var(--line); background: var(--soft); position: sticky; top: 0; }
+  td { padding: 8px 8px; border-bottom: 1px solid #eef3f8; vertical-align: top; }
+  .tbl { max-height: 330px; overflow: auto; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .74rem; font-weight: 700; white-space: nowrap; }
+  .p-open { background: #fde8e8; color: var(--bad); }
+  .p-done { background: #dcf5ea; color: var(--ok); }
+  .p-late { background: var(--bad); color: #fff; }
+  .p-type { background: #eef3f8; color: var(--text); }
+  .p-lt { background: var(--bad); color: #fff; }
+  .p-fa { background: #fde4cf; color: #a24b00; }
+  .muted { color: var(--muted); }
+  .empty { color: var(--muted); padding: 18px; text-align: center; font-size: .88rem; }
+  /* Skill matrix */
+  .matrix td, .matrix th { text-align: center; padding: 6px 4px; }
+  .matrix td:first-child, .matrix th:first-child { text-align: left; padding-left: 8px; white-space: nowrap; }
+  .matrix th.sk { writing-mode: vertical-rl; transform: rotate(180deg); height: 120px; vertical-align: bottom; font-size: .76rem; }
+  .lv { display: inline-grid; place-items: center; width: 30px; height: 26px; border-radius: 7px; font-weight: 700; font-size: .82rem; }
+  .lv0 { background: #f1f5f9; color: #94a3b8; } .lv1 { background: #dbeefc; color: #0b5e98; }
+  .lv2 { background: #9fd0f3; color: #08436d; } .lv3 { background: #2f8fd6; color: #fff; } .lv4 { background: #1f3fa0; color: #fff; }
+  .gap { box-shadow: 0 0 0 2px var(--bad) inset; }
+  tr.target td { background: #fff8e0; font-weight: 700; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: .78rem; color: var(--muted); margin-top: 10px; align-items: center; }
+  .legend .lv { width: 22px; height: 18px; font-size: .7rem; }
+  .team { font-size: .7rem; font-weight: 700; padding: 0 6px; border-radius: 6px; margin-left: 6px; background: #eef3f8; color: var(--muted); }
+  .team.EE { background: var(--pink); color: #fff; } .team.ME { background: #475569; color: #fff; }
+  .bar { height: 8px; border-radius: 4px; background: #eef3f8; overflow: hidden; min-width: 60px; }
+  .bar > i { display: block; height: 100%; background: var(--primary); }
+  @media (max-width: 900px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .grid2, .grid2.even { grid-template-columns: minmax(0,1fr); }
+    .wrap { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1 id="title">MAINTENANCE CENTRAL HUB</h1>
+      <p id="subtitle" data-th="ติดตาม 5S · ความปลอดภัย · ทักษะช่าง" data-en="5S · Safety · Technician skills">ติดตาม 5S · ความปลอดภัย · ทักษะช่าง</p>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-page="5s">5S</button>
+      <button data-page="safety">SAFETY</button>
+      <button data-page="skill">SKILL MATRIX</button>
+    </nav>
+  </header>
+
+  <div class="demo" id="demo" data-th="⚠️ ตอนนี้แสดง <b>ข้อมูลตัวอย่าง</b> — ใส่ SHEET_ID ของ Google Sheet ในไฟล์ hub.html แล้วหน้านี้จะดึงข้อมูลจริง" data-en="⚠️ Showing <b>sample data</b> — set SHEET_ID in hub.html to load your Google Sheet"></div>
+  <div class="err" id="err"></div>
+
+  <!-- ===================== 5S ===================== -->
+  <section class="page" id="page-5s">
+    <div class="kpis">
+      <div class="kpi" style="--c:var(--primary)"><div class="lbl" data-th="คะแนน 5S เดือนล่าสุด" data-en="Latest month 5S score"></div><div class="val" id="s5-score">–</div><div class="sub" id="s5-score-sub"></div></div>
+      <div class="kpi" style="--c:var(--ok)"><div class="lbl" data-th="พื้นที่คะแนนสูงสุด" data-en="Best area"></div><div class="val" id="s5-best" style="font-size:1.35rem">–</div><div class="sub" id="s5-best-sub"></div></div>
+      <div class="kpi" style="--c:var(--bad)"><div class="lbl" data-th="พื้นที่ต้องปรับปรุง" data-en="Needs improvement"></div><div class="val" id="s5-worst" style="font-size:1.35rem">–</div><div class="sub" id="s5-worst-sub"></div></div>
+      <div class="kpi" style="--c:var(--warn)"><div class="lbl" data-th="งานแก้ไข 5S ค้าง" data-en="Open 5S actions"></div><div class="val" id="s5-open">–</div><div class="sub" id="s5-open-sub"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3><span data-th="คะแนน 5S เฉลี่ยรายเดือน" data-en="Monthly average 5S score"></span><small>%</small></h3><div class="chart"><canvas id="c-5s-trend"></canvas></div></div>
+      <div class="card"><h3><span data-th="5 หัวข้อ (เดือนล่าสุด)" data-en="5 pillars (latest month)"></span><small>1–5</small></h3><div class="chart"><canvas id="c-5s-radar"></canvas></div></div>
+    </div>
+    <div class="grid2 even">
+      <div class="card"><h3><span data-th="คะแนนรายพื้นที่ (ตรวจครั้งล่าสุด)" data-en="Score by area (latest audit)"></span><small>%</small></h3><div class="chart" id="w-5s-area"><canvas id="c-5s-area"></canvas></div></div>
+      <div class="card"><h3><span data-th="งานแก้ไข 5S" data-en="5S actions"></span><small id="s5-act-count"></small></h3><div class="tbl" id="t-5s-action"></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== SAFETY ===================== -->
+  <section class="page" id="page-safety">
+    <div class="kpis">
+      <div class="kpi" style="--c:var(--ok)"><div class="lbl" data-th="วันปลอดอุบัติเหตุหยุดงาน" data-en="Days without lost time"></div><div class="val" id="sf-days">–</div><div class="sub" id="sf-days-sub"></div></div>
+      <div class="kpi" style="--c:var(--bad)"><div class="lbl" data-th="เหตุการณ์ปีนี้" data-en="Incidents this year"></div><div class="val" id="sf-year">–</div><div class="sub" id="sf-year-sub"></div></div>
+      <div class="kpi" style="--c:var(--primary)"><div class="lbl" data-th="LOTO ผ่าน (เดือนล่าสุด)" data-en="LOTO compliance (latest month)"></div><div class="val" id="sf-loto">–</div><div class="sub" id="sf-loto-sub"></div></div>
+      <div class="kpi" style="--c:var(--warn)"><div class="lbl" data-th="เรื่องที่ยังไม่ปิด" data-en="Open items"></div><div class="val" id="sf-open">–</div><div class="sub" id="sf-open-sub"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3><span data-th="เหตุการณ์รายเดือน แยกประเภท" data-en="Monthly incidents by type"></span><small data-th="12 เดือนล่าสุด" data-en="last 12 months"></small></h3><div class="chart"><canvas id="c-sf-month"></canvas></div></div>
+      <div class="card"><h3><span data-th="LOTO Compliance รายเดือน" data-en="Monthly LOTO compliance"></span><small>%</small></h3><div class="chart"><canvas id="c-sf-loto"></canvas></div></div>
+    </div>
+    <div class="grid2 even">
+      <div class="card"><h3><span data-th="เหตุการณ์ล่าสุด" data-en="Recent incidents"></span><small id="sf-inc-count"></small></h3><div class="tbl" id="t-sf-inc"></div></div>
+      <div class="card"><h3><span data-th="LOTO ที่ไม่ผ่าน" data-en="LOTO findings"></span><small id="sf-loto-count"></small></h3><div class="tbl" id="t-sf-loto"></div></div>
+    </div>
+  </section>
+
+  <!-- ===================== SKILL ===================== -->
+  <section class="page" id="page-skill">
+    <div class="kpis">
+      <div class="kpi" style="--c:var(--primary)"><div class="lbl" data-th="จำนวนช่าง" data-en="Technicians"></div><div class="val" id="sk-n">–</div><div class="sub" id="sk-n-sub"></div></div>
+      <div class="kpi" style="--c:var(--ok)"><div class="lbl" data-th="ทักษะถึงเป้า" data-en="Skills at target"></div><div class="val" id="sk-cov">–</div><div class="sub" id="sk-cov-sub"></div></div>
+      <div class="kpi" style="--c:var(--bad)"><div class="lbl" data-th="ทักษะเสี่ยง (ทำเองได้ ≤ 1 คน)" data-en="At-risk skills (≤ 1 can do alone)"></div><div class="val" id="sk-risk">–</div><div class="sub" id="sk-risk-sub"></div></div>
+      <div class="kpi" style="--c:var(--warn)"><div class="lbl" data-th="แผนอบรมที่รออยู่" data-en="Planned trainings"></div><div class="val" id="sk-train">–</div><div class="sub" id="sk-train-sub"></div></div>
+    </div>
+    <div class="card" style="margin-bottom:14px">
+      <h3><span>SKILL MATRIX</span><small data-th="กรอบแดง = ต่ำกว่าเป้า" data-en="red outline = below target"></small></h3>
+      <div style="overflow-x:auto" id="t-matrix"></div>
+      <div class="legend"><span data-th="ระดับ:" data-en="Level:"></span>
+        <span><span class="lv lv0">0</span> <span data-th="ยังไม่ได้เรียน" data-en="Not trained"></span></span>
+        <span><span class="lv lv1">1</span> <span data-th="รู้ทฤษฎี" data-en="Knows theory"></span></span>
+        <span><span class="lv lv2">2</span> <span data-th="ทำได้เมื่อมีคนดูแล" data-en="With supervision"></span></span>
+        <span><span class="lv lv3">3</span> <span data-th="ทำได้เอง" data-en="Independent"></span></span>
+        <span><span class="lv lv4">4</span> <span data-th="สอนคนอื่นได้" data-en="Can teach"></span></span>
+      </div>
+    </div>
+    <div class="grid2 even">
+      <div class="card"><h3><span data-th="ช่างที่ทำได้เอง (ระดับ ≥ 3) ต่อทักษะ" data-en="Technicians at level ≥ 3 per skill"></span></h3><div class="chart" id="w-sk-cov"><canvas id="c-sk-cov"></canvas></div></div>
+      <div class="card"><h3><span data-th="แผนอบรม" data-en="Training plan"></span><small id="sk-train-count"></small></h3><div class="tbl" id="t-train"></div></div>
+    </div>
+  </section>
+</div>
+
+<script>
+/* ==========================================================================
+ * ตั้งค่า — ใส่ ID ของ Google Sheet "Maintenance Hub Data"
+ *   ลิงก์ชีตหน้าตา  https://docs.google.com/spreadsheets/d/<<SHEET_ID>>/edit
+ *   ชีตต้องแชร์แบบ "ทุกคนที่มีลิงก์ → ผู้มีสิทธิ์อ่าน"  (เว้นว่าง = แสดงข้อมูลตัวอย่าง)
+ * ========================================================================== */
+const SHEET_ID = '';
+const REFRESH_MIN = 10;          // ดึงข้อมูลใหม่ทุกกี่นาที
+
+const DEMO = {"5S_Audit":[["Date / วันที่ตรวจ","Area / พื้นที่","Auditor / ผู้ตรวจ","Sort / สะสาง (1-5)","Set in Order / สะดวก (1-5)","Shine / สะอาด (1-5)","Standardize / สุขลักษณะ (1-5)","Sustain / สร้างนิสัย (1-5)","Note / หมายเหตุ"],["2026-07-16","Forging","Wanida","3","2","3","2","3",""],["2026-07-07","Machining","Wanida","2","3","2","3","2",""],["2026-07-06","Heat Treatment","Wanida","3","3","2","2","3",""],["2026-07-18","Assembly","Kittipong","4","3","3","4","3",""],["2026-07-23","Maintenance Shop","Wanida","3","4","4","4","3",""],["2026-08-20","Forging","Wanida","3","2","3","3","3",""],["2026-08-12","Machining","Kittipong","3","4","3","4","3",""],["2026-08-19","Heat Treatment","Pannarai","3","3","3","3","4",""],["2026-08-20","Assembly","Pannarai","4","3","4","3","3",""],["2026-08-15","Maintenance Shop","Pannarai","3","4","4","4","4",""],["2026-09-13","Forging","Pannarai","4","3","3","3","4",""],["2026-09-19","Machining","Pannarai","4","3","4","3","3",""],["2026-09-24","Heat Treatment","Kittipong","4","4","3","4","3",""],["2026-09-20","Assembly","Kittipong","4","3","3","4","4",""],["2026-09-22","Maintenance Shop","Pannarai","3","4","3","3","4",""],["2026-10-07","Forging","Kittipong","4","4","4","3","3",""],["2026-10-14","Machining","Kittipong","3","4","3","4","3",""],["2026-10-21","Heat Treatment","Wanida","3","4","4","3","3",""],["2026-10-22","Assembly","Pannarai","4","4","4","5","5",""],["2026-10-11","Maintenance Shop","Pannarai","4","4","4","4","3",""],["2026-11-08","Forging","Pannarai","3","3","3","3","3",""],["2026-11-16","Machining","Wanida","4","3","3","3","4",""],["2026-11-20","Heat Treatment","Pannarai","3","3","4","5","4",""],["2026-11-10","Assembly","Wanida","3","3","4","4","5",""],["2026-11-05","Maintenance Shop","Wanida","3","5","4","4","4",""],["2026-12-10","Forging","Pannarai","4","4","3","5","4",""],["2026-12-11","Machining","Kittipong","4","4","4","4","3",""],["2026-12-05","Heat Treatment","Kittipong","4","4","3","4","4",""],["2026-12-16","Assembly","Pannarai","5","4","4","5","4",""],["2026-12-24","Maintenance Shop","Kittipong","4","4","4","4","4",""]],"5S_Action":[["Date Found / วันที่พบ","Area / พื้นที่","Issue / ปัญหาที่พบ","Owner / ผู้รับผิดชอบ","Due Date / กำหนดเสร็จ","Status / สถานะ"],["2026-12-02","Forging","ไม่มีป้ายชี้บ่งตำแหน่งวางแม่พิมพ์","Narong","2026-12-20","Open"],["2026-12-03","Machining","เศษโลหะใต้เครื่อง CNC","Anan","2026-12-10","Done"],["2026-12-05","Heat Treatment","สายลมพาดทางเดิน","Suriya","2026-12-12","Open"]],"Safety_Incident":[["Date / วันที่","Area / พื้นที่","Type / ประเภท","Description / รายละเอียด","Person / ผู้เกี่ยวข้อง","Action / การแก้ไข","Status / สถานะ"],["2026-08-14","Forging","First Aid","มือถูกขอบชิ้นงานบาด","Anan","จัดหาถุงมือกันบาด","Closed"],["2026-09-30","Machining","Near Miss","ชิ้นงานหลุดจากเครน","Narong","ตรวจสลิงทุกกะ","Closed"],["2026-10-21","Utility","Unsafe Condition","ฝาท่อระบายน้ำชำรุด","Suriya","เปลี่ยนฝาใหม่","Closed"],["2026-11-18","Forging","Near Miss","น้ำมันไฮดรอลิกรั่วบนพื้น","Somchai","ติดตั้งถาดรองน้ำมัน","Open"],["2026-12-09","Assembly","Unsafe Act","ไม่ใส่แว่นขณะเจียร","Wichai","อบรมซ้ำ","Open"]],"LOTO_Audit":[["Date / วันที่","Machine / เครื่อง","Auditor / ผู้ตรวจ","Technician / ช่าง","Result / ผล (Pass/Fail)","Finding / ข้อที่ไม่ผ่าน"],["2026-07-03","L237","Kittipong","Suriya","Pass",""],["2026-07-07","H1115","Kittipong","Somchai","Pass",""],["2026-07-11","F1134","Kittipong","Wichai","Pass",""],["2026-07-15","F1140","Kittipong","Wichai","Pass",""],["2026-07-19","L237","Kittipong","Suriya","Pass",""],["2026-07-23","H1115","Kittipong","Wichai","Pass",""],["2026-08-03","H1115","Kittipong","Somchai","Pass",""],["2026-08-07","F1140","Kittipong","Anan","Fail","ไม่ทดสอบพลังงานเป็นศูนย์"],["2026-08-11","D1118","Kittipong","Wichai","Pass",""],["2026-08-15","F1140","Kittipong","Narong","Pass",""],["2026-08-19","L237","Kittipong","Suriya","Pass",""],["2026-08-23","F1140","Kittipong","Narong","Pass",""],["2026-09-03","F1134","Kittipong","Somchai","Pass",""],["2026-09-07","H1115","Kittipong","Suriya","Fail","ไม่ได้ล็อกวาล์วลม"],["2026-09-11","H1115","Kittipong","Anan","Pass",""],["2026-09-15","F1140","Kittipong","Anan","Fail","ไม่ทดสอบพลังงานเป็นศูนย์"],["2026-09-19","F1140","Kittipong","Prasit","Pass",""],["2026-09-23","D1118","Kittipong","Prasit","Pass",""],["2026-10-03","L237","Kittipong","Anan","Fail","ไม่ทดสอบพลังงานเป็นศูนย์"],["2026-10-07","H1115","Kittipong","Prasit","Pass",""],["2026-10-11","H1115","Kittipong","Narong","Pass",""],["2026-10-15","D1118","Kittipong","Wichai","Pass",""],["2026-10-19","D1118","Kittipong","Anan","Pass",""],["2026-10-23","D1118","Kittipong","Narong","Fail","ไม่ได้ติดป้าย Tag"],["2026-11-03","L237","Kittipong","Anan","Pass",""],["2026-11-07","F1140","Kittipong","Anan","Pass",""],["2026-11-11","D1118","Kittipong","Suriya","Fail","ไม่ทดสอบพลังงานเป็นศูนย์"],["2026-11-15","F1134","Kittipong","Prasit","Pass",""],["2026-11-19","D1118","Kittipong","Narong","Pass",""],["2026-11-23","F1134","Kittipong","Narong","Fail","ไม่ได้ล็อกวาล์วลม"],["2026-12-03","F1140","Kittipong","Prasit","Fail","ไม่ได้ติดป้าย Tag"],["2026-12-07","F1134","Kittipong","Narong","Pass",""],["2026-12-11","F1134","Kittipong","Somchai","Pass",""],["2026-12-15","D1118","Kittipong","Narong","Pass",""],["2026-12-19","F1140","Kittipong","Suriya","Pass",""],["2026-12-23","D1118","Kittipong","Narong","Pass",""]],"Skill_Matrix":[["Technician / ช่าง","Team / ทีม","Hydraulic","Pneumatic","PLC","Electrical Motor","Inverter / Servo","Bearing & Gearbox","Welding","Forging Press"],["TARGET","","3","3","2","3","2","3","2","3"],["Somchai","ME","3","4","0","2","2","4","3","3"],["Anan","ME","3","4","0","1","1","3","3","3"],["Prasit","EE","1","1","4","3","4","1","0","2"],["Wichai","EE","2","1","3","3","3","2","2","1"],["Narong","ME","4","3","1","1","0","3","4","3"],["Suriya","UT","1","2","2","0","2","1","1","0"]],"Training_Plan":[["Technician / ช่าง","Skill / ทักษะ","Current / ระดับปัจจุบัน","Target / เป้าหมาย","Plan Date / กำหนดอบรม","Status / สถานะ"],["Prasit","Hydraulic","1","3","2027-01-15","Planned"],["Somchai","PLC","1","2","2027-01-22","Planned"],["Suriya","Forging Press","0","2","2026-12-05","Done"]]};
+
+/* ---------- ภาษา ---------- */
+let LANG = 'th';
+try { if (localStorage.getItem('mmc.lang') === 'en') LANG = 'en'; } catch (e) {}
+const L = (th, en) => (LANG === 'en' ? en : th);
+const MON_TH = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const MON_EN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const monLabel = k => { const [y, m] = k.split('-').map(Number); return `${(LANG === 'en' ? MON_EN : MON_TH)[m - 1]} ${String(y).slice(2)}`; };
+const fmtDate = d => d ? `${d.getDate()} ${(LANG === 'en' ? MON_EN : MON_TH)[d.getMonth()]} ${String(d.getFullYear()).slice(2)}` : '–';
+
+function applyStatic() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-th]').forEach(el => { el.innerHTML = el.dataset[LANG] || el.dataset.th; });
+}
+
+/* ---------- อ่านข้อมูล ---------- */
+function parseCSV(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+async function loadTab(name) {
+  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(name)}`;
+  const r = await fetch(url, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+  const t = await r.text();
+  if (/^\s*</.test(t)) throw new Error(`${name}: ` + L('เปิดชีตไม่ได้ — ตรวจว่าแชร์แบบ "ทุกคนที่มีลิงก์" แล้ว', 'cannot read the sheet — share it as "Anyone with the link"'));
+  return parseCSV(t);
+}
+const TABS = ['5S_Audit', '5S_Action', 'Safety_Incident', 'LOTO_Audit', 'Skill_Matrix', 'Training_Plan'];
+async function loadAll() {
+  if (!SHEET_ID) return DEMO;
+  const out = {};
+  await Promise.all(TABS.map(async t => { out[t] = await loadTab(t); }));
+  return out;
+}
+
+/* ---------- ตัวช่วย ---------- */
+function toDate(v) {
+  v = String(v || '').trim();
+  if (!v) return null;
+  let m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);            // วัน/เดือน/ปี (ถ้าปี > 2500 = พ.ศ.)
+  if (m) { let y = +m[3]; if (y > 2400) y -= 543; return new Date(y, +m[2] - 1, +m[1]); }
+  const d = new Date(v); return isNaN(d) ? null : d;
+}
+const num = v => { const n = parseFloat(String(v).replace(/,/g, '')); return isNaN(n) ? null : n; };
+const ym = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+const body = rows => (rows || []).slice(1).filter(r => r.some(c => String(c).trim() !== ''));
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+function last12() {
+  const out = [], n = new Date();
+  for (let i = 11; i >= 0; i--) { const d = new Date(n.getFullYear(), n.getMonth() - i, 1); out.push(ym(d)); }
+  return out;
+}
+const charts = {};
+function chart(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  const el = document.getElementById(id);
+  if (!el || !window.Chart) return;
+  charts[id] = new Chart(el, cfg);
+}
+const baseOpts = (extra = {}) => Object.assign({
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { labels: { boxWidth: 12, color: '#50708a', font: { family: 'IBM Plex Sans Thai', weight: '600' } } } },
+}, extra);
+const PALETTE = { 'Lost Time': '#d93b3b', 'First Aid': '#f08a24', 'Property Damage': '#8b5cf6', 'Near Miss': '#e8a317', 'Unsafe Act': '#0b74ba', 'Unsafe Condition': '#7fc4ef' };
+
+/* ===================== 5S ===================== */
+function render5S(D) {
+  const audits = body(D['5S_Audit']).map(r => {
+    const sc = r.slice(3, 8).map(num);
+    const ok = sc.filter(x => x !== null);
+    return { date: toDate(r[0]), area: String(r[1] || '').trim(), sc, pct: ok.length ? ok.reduce((a, b) => a + b, 0) / (ok.length * 5) * 100 : null };
+  }).filter(a => a.date && a.area && a.pct !== null);
+
+  // รายเดือน
+  const byMonth = {};
+  audits.forEach(a => { const k = ym(a.date); (byMonth[k] = byMonth[k] || []).push(a); });
+  const months = Object.keys(byMonth).sort();
+  const lastM = months[months.length - 1];
+  const avg = arr => arr.reduce((s, x) => s + x, 0) / (arr.length || 1);
+  const mAvg = k => avg(byMonth[k].map(a => a.pct));
+
+  if (lastM) {
+    const cur = mAvg(lastM), prev = months.length > 1 ? mAvg(months[months.length - 2]) : null;
+    document.getElementById('s5-score').textContent = cur.toFixed(0) + '%';
+    document.getElementById('s5-score-sub').textContent = monLabel(lastM) + (prev !== null ? ` · ${cur >= prev ? '▲' : '▼'} ${Math.abs(cur - prev).toFixed(1)} ${L('จากเดือนก่อน', 'vs last month')}` : '');
+  }
+  // ล่าสุดของแต่ละพื้นที่
+  const latest = {};
+  audits.forEach(a => { if (!latest[a.area] || a.date > latest[a.area].date) latest[a.area] = a; });
+  const areas = Object.values(latest).sort((a, b) => b.pct - a.pct);
+  if (areas.length) {
+    document.getElementById('s5-best').textContent = areas[0].area;
+    document.getElementById('s5-best-sub').textContent = `${areas[0].pct.toFixed(0)}% · ${fmtDate(areas[0].date)}`;
+    const w = areas[areas.length - 1];
+    document.getElementById('s5-worst').textContent = w.area;
+    document.getElementById('s5-worst-sub').textContent = `${w.pct.toFixed(0)}% · ${fmtDate(w.date)}`;
+  }
+  const m12 = months.slice(-12);
+  chart('c-5s-trend', {
+    type: 'line',
+    data: { labels: m12.map(monLabel), datasets: [
+      { label: L('คะแนนเฉลี่ย', 'Average'), data: m12.map(k => +mAvg(k).toFixed(1)), borderColor: '#0b74ba', backgroundColor: 'rgba(11,116,186,.12)', fill: true, tension: .3, pointRadius: 4 },
+      { label: L('เป้าหมาย 80%', 'Target 80%'), data: m12.map(() => 80), borderColor: '#12a26b', borderDash: [6, 4], pointRadius: 0 },
+    ] },
+    options: baseOpts({ scales: { y: { min: 0, max: 100, ticks: { color: '#50708a' } }, x: { ticks: { color: '#50708a' }, grid: { display: false } } } }),
+  });
+  const pillars = [L('สะสาง', 'Sort'), L('สะดวก', 'Set in order'), L('สะอาด', 'Shine'), L('สุขลักษณะ', 'Standardize'), L('สร้างนิสัย', 'Sustain')];
+  const pv = lastM ? [0, 1, 2, 3, 4].map(i => +avg(byMonth[lastM].map(a => a.sc[i]).filter(x => x !== null)).toFixed(2)) : [];
+  chart('c-5s-radar', {
+    type: 'radar',
+    data: { labels: pillars, datasets: [{ label: lastM ? monLabel(lastM) : '', data: pv, borderColor: '#1f3fa0', backgroundColor: 'rgba(31,63,160,.15)', pointBackgroundColor: '#1f3fa0' }] },
+    options: baseOpts({ scales: { r: { min: 0, max: 5, ticks: { stepSize: 1, backdropColor: 'transparent' }, pointLabels: { font: { family: 'IBM Plex Sans Thai', size: 12, weight: '600' }, color: '#11324b' } } }, plugins: { legend: { display: false } } }),
+  });
+  document.getElementById('w-5s-area').style.height = Math.max(200, areas.length * 34 + 40) + 'px';
+  chart('c-5s-area', {
+    type: 'bar',
+    data: { labels: areas.map(a => a.area), datasets: [{ label: '%', data: areas.map(a => +a.pct.toFixed(1)),
+      backgroundColor: areas.map(a => a.pct >= 80 ? '#12a26b' : a.pct >= 60 ? '#e8a317' : '#d93b3b'), borderRadius: 6 }] },
+    options: baseOpts({ indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { min: 0, max: 100 }, y: { grid: { display: false }, ticks: { color: '#11324b', font: { weight: '600' } } } } }),
+  });
+
+  // งานแก้ไข
+  const acts = body(D['5S_Action']).map(r => ({ date: toDate(r[0]), area: r[1], issue: r[2], owner: r[3], due: toDate(r[4]), done: /done|เสร็จ|ปิด/i.test(String(r[5] || '')) }));
+  const open = acts.filter(a => !a.done), late = open.filter(a => a.due && a.due < today());
+  document.getElementById('s5-open').textContent = open.length;
+  document.getElementById('s5-open-sub').textContent = late.length ? L(`เกินกำหนด ${late.length} รายการ`, `${late.length} overdue`) : L('ไม่มีงานเกินกำหนด', 'none overdue');
+  document.getElementById('s5-act-count').textContent = L(`ค้าง ${open.length} / ทั้งหมด ${acts.length}`, `${open.length} open / ${acts.length} total`);
+  const sorted = acts.slice().sort((a, b) => (a.done - b.done) || ((a.due || 0) - (b.due || 0)));
+  document.getElementById('t-5s-action').innerHTML = acts.length ? `<table><thead><tr>
+      <th>${L('พื้นที่', 'Area')}</th><th>${L('ปัญหา', 'Issue')}</th><th>${L('ผู้รับผิดชอบ', 'Owner')}</th><th>${L('กำหนด', 'Due')}</th><th></th></tr></thead><tbody>
+      ${sorted.map(a => `<tr><td>${esc(a.area)}</td><td>${esc(a.issue)}</td><td>${esc(a.owner)}</td><td>${fmtDate(a.due)}</td>
+        <td>${a.done ? `<span class="pill p-done">${L('เสร็จ', 'Done')}</span>` : a.due && a.due < today() ? `<span class="pill p-late">${L('เกินกำหนด', 'Overdue')}</span>` : `<span class="pill p-open">${L('ค้าง', 'Open')}</span>`}</td></tr>`).join('')}
+    </tbody></table>` : `<div class="empty">${L('ยังไม่มีข้อมูล', 'No data yet')}</div>`;
+}
+
+/* ===================== SAFETY ===================== */
+function renderSafety(D) {
+  const inc = body(D['Safety_Incident']).map(r => ({ date: toDate(r[0]), area: r[1], type: String(r[2] || '').trim() || 'Other', desc: r[3], person: r[4], action: r[5], open: !/closed|ปิด|done/i.test(String(r[6] || '')) }))
+    .filter(x => x.date).sort((a, b) => b.date - a.date);
+  const now = today(), y = now.getFullYear();
+  const lt = inc.filter(x => /lost\s*time|หยุดงาน/i.test(x.type));
+  const lastLT = lt[0];
+  // ไม่มี Lost Time เลย = นับจากเหตุการณ์แรกที่บันทึก (หรือต้นปี)
+  const since = lastLT ? lastLT.date : (inc.length ? inc[inc.length - 1].date : new Date(y, 0, 1));
+  const days = Math.max(0, Math.floor((now - since) / 864e5));
+  document.getElementById('sf-days').textContent = days.toLocaleString();
+  document.getElementById('sf-days-sub').textContent = lastLT ? L(`ครั้งล่าสุด ${fmtDate(lastLT.date)}`, `last on ${fmtDate(lastLT.date)}`) : L(`ไม่มีบันทึก Lost Time ตั้งแต่ ${fmtDate(since)}`, `no lost time since ${fmtDate(since)}`);
+  const yr = inc.filter(x => x.date.getFullYear() === y);
+  document.getElementById('sf-year').textContent = yr.length;
+  const cnt = t => yr.filter(x => x.type === t).length;
+  document.getElementById('sf-year-sub').textContent = `Near Miss ${cnt('Near Miss')} · First Aid ${cnt('First Aid')} · Lost Time ${cnt('Lost Time')}`;
+
+  const m12 = last12();
+  const types = [...new Set(inc.map(x => x.type))];
+  chart('c-sf-month', {
+    type: 'bar',
+    data: { labels: m12.map(monLabel), datasets: types.map(t => ({ label: t, data: m12.map(k => inc.filter(x => x.type === t && ym(x.date) === k).length), backgroundColor: PALETTE[t] || '#94a3b8', stack: 's', borderRadius: 3 })) },
+    options: baseOpts({ scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } } }),
+  });
+
+  // LOTO
+  const loto = body(D['LOTO_Audit']).map(r => ({ date: toDate(r[0]), mc: r[1], tech: r[3], pass: /pass|ผ่าน/i.test(String(r[4] || '')) && !/ไม่ผ่าน|fail/i.test(String(r[4] || '')), finding: r[5] })).filter(x => x.date);
+  const lm = {}; loto.forEach(x => { const k = ym(x.date); (lm[k] = lm[k] || []).push(x); });
+  const lk = Object.keys(lm).sort(), lastK = lk[lk.length - 1];
+  const pct = k => lm[k] ? lm[k].filter(x => x.pass).length / lm[k].length * 100 : null;
+  if (lastK) {
+    document.getElementById('sf-loto').textContent = pct(lastK).toFixed(0) + '%';
+    document.getElementById('sf-loto-sub').textContent = `${monLabel(lastK)} · ${L('ตรวจ', 'audits')} ${lm[lastK].length} · ${L('ไม่ผ่าน', 'fail')} ${lm[lastK].filter(x => !x.pass).length}`;
+  }
+  chart('c-sf-loto', {
+    type: 'line',
+    data: { labels: m12.map(monLabel), datasets: [
+      { label: 'LOTO %', data: m12.map(k => pct(k) === null ? null : +pct(k).toFixed(1)), borderColor: '#1f3fa0', backgroundColor: 'rgba(31,63,160,.12)', fill: true, tension: .3, spanGaps: true, pointRadius: 4 },
+      { label: L('เป้าหมาย 100%', 'Target 100%'), data: m12.map(() => 100), borderColor: '#12a26b', borderDash: [6, 4], pointRadius: 0 },
+    ] },
+    options: baseOpts({ scales: { y: { min: 0, max: 100 }, x: { grid: { display: false } } } }),
+  });
+
+  const openInc = inc.filter(x => x.open).length;
+  document.getElementById('sf-open').textContent = openInc;
+  document.getElementById('sf-open-sub').textContent = L('เหตุการณ์ที่ยังไม่ปิด', 'incidents not closed');
+  document.getElementById('sf-inc-count').textContent = L(`${inc.length} รายการ`, `${inc.length} records`);
+  const typeCls = t => /lost/i.test(t) ? 'p-lt' : /first/i.test(t) ? 'p-fa' : 'p-type';
+  document.getElementById('t-sf-inc').innerHTML = inc.length ? `<table><thead><tr><th>${L('วันที่', 'Date')}</th><th>${L('ประเภท', 'Type')}</th><th>${L('พื้นที่', 'Area')}</th><th>${L('รายละเอียด / การแก้ไข', 'Details / Action')}</th><th></th></tr></thead><tbody>
+    ${inc.slice(0, 50).map(x => `<tr><td style="white-space:nowrap">${fmtDate(x.date)}</td><td><span class="pill ${typeCls(x.type)}">${esc(x.type)}</span></td><td>${esc(x.area)}</td>
+      <td>${esc(x.desc)}${x.action ? `<div class="muted">→ ${esc(x.action)}</div>` : ''}</td><td>${x.open ? `<span class="pill p-open">${L('เปิด', 'Open')}</span>` : `<span class="pill p-done">${L('ปิด', 'Closed')}</span>`}</td></tr>`).join('')}
+  </tbody></table>` : `<div class="empty">${L('ยังไม่มีข้อมูล', 'No data yet')}</div>`;
+  const fails = loto.filter(x => !x.pass).sort((a, b) => b.date - a.date);
+  document.getElementById('sf-loto-count').textContent = L(`${fails.length} ครั้ง`, `${fails.length} times`);
+  document.getElementById('t-sf-loto').innerHTML = fails.length ? `<table><thead><tr><th>${L('วันที่', 'Date')}</th><th>${L('เครื่อง', 'Machine')}</th><th>${L('ช่าง', 'Technician')}</th><th>${L('ข้อที่ไม่ผ่าน', 'Finding')}</th></tr></thead><tbody>
+    ${fails.slice(0, 50).map(x => `<tr><td style="white-space:nowrap">${fmtDate(x.date)}</td><td><b>${esc(x.mc)}</b></td><td>${esc(x.tech)}</td><td>${esc(x.finding)}</td></tr>`).join('')}
+  </tbody></table>` : `<div class="empty">${L('ไม่มีรายการไม่ผ่าน 👍', 'No findings 👍')}</div>`;
+}
+
+/* ===================== SKILL ===================== */
+function renderSkill(D) {
+  const rows = D['Skill_Matrix'] || [];
+  const head = (rows[0] || []).map(s => String(s).trim());
+  // ทักษะ = หัวคอลัมน์ตั้งแต่คอลัมน์ C จนถึงช่องว่างช่องแรก (ข้อความโน้ตทางขวาไม่นับ)
+  const stop = head.slice(2).findIndex(s => !s);
+  let skills = head.slice(2, stop < 0 ? undefined : 2 + stop).map((s, i) => ({ name: s, i: i + 2 }));
+  const data = body(rows);
+  const tRow = data.find(r => /^target$/i.test(String(r[0]).trim()));
+  const techs = data.filter(r => r !== tRow && String(r[0]).trim());
+  const target = s => (tRow ? num(tRow[s.i]) : null) ?? 3;
+  const lv = (r, s) => { const v = num(r[s.i]); return v === null ? 0 : Math.max(0, Math.min(4, Math.round(v))); };
+
+  document.getElementById('sk-n').textContent = techs.length;
+  const teams = {}; techs.forEach(r => { const t = String(r[1] || '-').trim() || '-'; teams[t] = (teams[t] || 0) + 1; });
+  document.getElementById('sk-n-sub').textContent = Object.entries(teams).map(([t, n]) => `${t} ${n}`).join(' · ');
+  let cells = 0, ok = 0;
+  techs.forEach(r => skills.forEach(s => { cells++; if (lv(r, s) >= target(s)) ok++; }));
+  document.getElementById('sk-cov').textContent = cells ? Math.round(ok / cells * 100) + '%' : '–';
+  document.getElementById('sk-cov-sub').textContent = L(`${ok} จาก ${cells} ช่อง`, `${ok} of ${cells} cells`);
+  const able = s => techs.filter(r => lv(r, s) >= 3).length;
+  const risk = skills.filter(s => able(s) <= 1);
+  document.getElementById('sk-risk').textContent = risk.length;
+  document.getElementById('sk-risk-sub').textContent = risk.length ? risk.map(s => s.name).join(', ') : L('ทุกทักษะมีคนทำได้ ≥ 2 คน', 'every skill has ≥ 2 people');
+
+  const lvCell = (v, t) => `<span class="lv lv${v}${t !== null && v < t ? ' gap' : ''}">${v}</span>`;
+  document.getElementById('t-matrix').innerHTML = techs.length ? `<table class="matrix"><thead><tr><th>${L('ช่าง', 'Technician')}</th>
+      ${skills.map(s => `<th class="sk">${esc(s.name)}</th>`).join('')}<th>${L('ถึงเป้า', 'At target')}</th></tr></thead><tbody>
+    ${tRow ? `<tr class="target"><td>🎯 TARGET</td>${skills.map(s => `<td>${target(s)}</td>`).join('')}<td></td></tr>` : ''}
+    ${techs.map(r => {
+      const hit = skills.filter(s => lv(r, s) >= target(s)).length, p = skills.length ? hit / skills.length * 100 : 0;
+      const team = String(r[1] || '').trim();
+      return `<tr><td><b>${esc(r[0])}</b>${team ? `<span class="team ${esc(team)}">${esc(team)}</span>` : ''}</td>
+        ${skills.map(s => `<td>${lvCell(lv(r, s), target(s))}</td>`).join('')}
+        <td style="min-width:90px"><div class="bar"><i style="width:${p}%"></i></div><small class="muted">${hit}/${skills.length}</small></td></tr>`;
+    }).join('')}
+  </tbody></table>` : `<div class="empty">${L('ยังไม่มีข้อมูล', 'No data yet')}</div>`;
+
+  document.getElementById('w-sk-cov').style.height = Math.max(200, skills.length * 30 + 40) + 'px';
+  chart('c-sk-cov', {
+    type: 'bar',
+    data: { labels: skills.map(s => s.name), datasets: [{ label: L('คน', 'people'), data: skills.map(able),
+      backgroundColor: skills.map(s => able(s) <= 1 ? '#d93b3b' : able(s) === 2 ? '#e8a317' : '#12a26b'), borderRadius: 6 }] },
+    options: baseOpts({ indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false }, ticks: { color: '#11324b', font: { weight: '600' } } } } }),
+  });
+
+  const tp = body(D['Training_Plan']).map(r => ({ tech: r[0], skill: r[1], cur: num(r[2]), tgt: num(r[3]), date: toDate(r[4]), done: /done|เสร็จ/i.test(String(r[5] || '')) }))
+    .sort((a, b) => (a.done - b.done) || ((a.date || 0) - (b.date || 0)));
+  const planned = tp.filter(x => !x.done);
+  document.getElementById('sk-train').textContent = planned.length;
+  const next = planned.find(x => x.date && x.date >= today());
+  document.getElementById('sk-train-sub').textContent = next ? L(`ถัดไป ${fmtDate(next.date)} · ${next.tech}`, `next ${fmtDate(next.date)} · ${next.tech}`) : '';
+  document.getElementById('sk-train-count').textContent = L(`${tp.length} รายการ`, `${tp.length} items`);
+  document.getElementById('t-train').innerHTML = tp.length ? `<table><thead><tr><th>${L('ช่าง', 'Technician')}</th><th>${L('ทักษะ', 'Skill')}</th><th>${L('ระดับ', 'Level')}</th><th>${L('กำหนด', 'Date')}</th><th></th></tr></thead><tbody>
+    ${tp.map(x => `<tr><td><b>${esc(x.tech)}</b></td><td>${esc(x.skill)}</td><td>${x.cur ?? '–'} → ${x.tgt ?? '–'}</td><td style="white-space:nowrap">${fmtDate(x.date)}</td>
+      <td>${x.done ? `<span class="pill p-done">${L('เสร็จ', 'Done')}</span>` : `<span class="pill p-open">${L('รออบรม', 'Planned')}</span>`}</td></tr>`).join('')}
+  </tbody></table>` : `<div class="empty">${L('ยังไม่มีข้อมูล', 'No data yet')}</div>`;
+}
+
+/* ===================== หน้า / โหลด ===================== */
+let DATA = null, PAGE = '5s';
+function showPage(p) {
+  PAGE = ['5s', 'safety', 'skill'].includes(p) ? p : '5s';
+  document.querySelectorAll('section.page').forEach(s => s.classList.toggle('on', s.id === 'page-' + PAGE));
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.page === PAGE));
+  const names = { '5s': '5S PERFORMANCE', safety: 'SAFETY PERFORMANCE', skill: 'TECHNICIAN SKILL MATRIX' };
+  document.getElementById('title').textContent = names[PAGE];
+  if (DATA) renderPage();
+}
+function renderPage() {
+  try {
+    if (PAGE === '5s') render5S(DATA); else if (PAGE === 'safety') renderSafety(DATA); else renderSkill(DATA);
+  } catch (e) { showErr(e); }
+}
+function showErr(e) {
+  const el = document.getElementById('err');
+  el.textContent = '⚠️ ' + (e && e.message ? e.message : e);
+  el.classList.add('show');
+  console.error(e);
+}
+async function refresh() {
+  try {
+    DATA = await loadAll();
+    document.getElementById('err').classList.remove('show');
+    document.getElementById('demo').classList.toggle('show', !SHEET_ID);
+    renderPage();
+  } catch (e) { showErr(e); }
+}
+document.getElementById('tabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-page]');
+  if (b) location.hash = b.dataset.page;
+});
+window.addEventListener('hashchange', () => showPage(location.hash.slice(1)));
+// ฝังในเว็บหลัก: ซ่อนแท็บด้านบน (ใช้เมนูซ้ายของเว็บหลักแทน) + รับภาษา TH/EN
+if (window.top !== window) document.body.classList.add('embedded');
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (d && typeof d === 'object' && (d.mtnLang === 'th' || d.mtnLang === 'en') && d.mtnLang !== LANG) {
+    LANG = d.mtnLang;
+    try { localStorage.setItem('mmc.lang', LANG); } catch (er) {}
+    applyStatic(); showPage(PAGE);
+  }
+});
+try { if (window.top !== window) window.top.postMessage({ mtnLangAsk: 1 }, '*'); } catch (e) {}
+
+applyStatic();
+showPage(location.hash.slice(1));
+refresh();
+setInterval(refresh, REFRESH_MIN * 60000);
+</script>
+</body>
+</html>
