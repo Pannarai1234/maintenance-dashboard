@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maintenance Central Hub · 5S / Safety / Skill</title>
+<title>Maintenance Central Hub · 5S / Safety / PSIF / Skill</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -70,6 +70,8 @@
   .team { font-size: .7rem; font-weight: 700; padding: 0 6px; border-radius: 6px; margin-left: 6px; background: #eef3f8; color: var(--muted); }
   .team.EE { background: var(--pink); color: #fff; } .team.ME { background: #475569; color: #fff; }
   .bar { height: 8px; border-radius: 4px; background: #eef3f8; overflow: hidden; min-width: 60px; }
+  .ctr { text-align: center; }
+  .short { color: var(--bad); font-weight: 700; }
   .bar > i { display: block; height: 100%; background: var(--primary); }
   @media (max-width: 900px) {
     .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
@@ -88,6 +90,7 @@
     <nav class="tabs" id="tabs">
       <button data-page="5s">5S</button>
       <button data-page="safety">SAFETY</button>
+      <button data-page="psif">PSIF</button>
       <button data-page="skill">SKILL MATRIX</button>
     </nav>
   </header>
@@ -131,6 +134,21 @@
     </div>
   </section>
 
+  <!-- ===================== PSIF ===================== -->
+  <section class="page" id="page-psif">
+    <div class="kpis">
+      <div class="kpi" style="--c:var(--ok)"><div class="lbl" data-th="ครบเป้าแล้ว (คน)" data-en="On target (people)"></div><div class="val" id="ps-ok">–</div><div class="sub" id="ps-ok-sub"></div></div>
+      <div class="kpi" style="--c:var(--bad)"><div class="lbl" data-th="ยังไม่ครบ (คน)" data-en="Below target (people)"></div><div class="val" id="ps-miss">–</div><div class="sub" id="ps-miss-sub"></div></div>
+      <div class="kpi" style="--c:var(--warn)"><div class="lbl" data-th="ต้องส่งเพิ่มอีก (เรื่อง)" data-en="Reports still needed"></div><div class="val" id="ps-need">–</div><div class="sub" id="ps-need-sub"></div></div>
+      <div class="kpi" style="--c:var(--primary)"><div class="lbl" data-th="ผ่านเกณฑ์ (อนุมัติ + จบงาน)" data-en="Accepted (approved + closed)"></div><div class="val" id="ps-pass">–</div><div class="sub" id="ps-pass-sub"></div></div>
+    </div>
+    <div class="grid2 even">
+      <div class="card"><h3><span data-th="ทำได้เทียบเป้า แยกประเภท" data-en="Accepted vs target by type"></span><small data-th="เรื่อง" data-en="reports"></small></h3><div class="chart"><canvas id="c-ps-type"></canvas></div></div>
+      <div class="card"><h3><span data-th="ต้องตามงาน" data-en="Follow-up"></span><small id="ps-follow-count"></small></h3><div class="tbl" id="t-ps-follow"></div></div>
+    </div>
+    <div class="card"><h3><span data-th="รายคน" data-en="By person"></span><small id="ps-asof"></small></h3><div style="overflow-x:auto" id="t-ps"></div></div>
+  </section>
+
   <!-- ===================== SKILL ===================== -->
   <section class="page" id="page-skill">
     <div class="kpis">
@@ -164,9 +182,13 @@
  *   ชีตต้องแชร์แบบ "ทุกคนที่มีลิงก์ → ผู้มีสิทธิ์อ่าน"  (เว้นว่าง = แสดงข้อมูลตัวอย่าง)
  * ========================================================================== */
 const SHEET_ID = '';
+// ชีต PSIF แยกต่างหาก (ไฟล์ PSIF_รายคน ที่แชร์แบบผู้มีสิทธิ์อ่าน) — เว้นว่าง = ข้อมูลตัวอย่าง
+const PSIF_SHEET_ID = '11u9x5iHpf-lEnTgJb0Cbye-WrxrvL2y3FwCC7vI2LnQ';
+const PSIF_SHEET_TAB = 'รายคน';
 const REFRESH_MIN = 10;          // ดึงข้อมูลใหม่ทุกกี่นาที
+const PSIF_TARGET = 2;           // เป้า PSIF: เรื่อง/ประเภท/คน/ปี
 
-const DEMO = {"5S_Audit":[["Date / วันที่ตรวจ","Area / พื้นที่","Auditor / ผู้ตรวจ","Sort / สะสาง (1-5)","Set in Order / สะดวก (1-5)","Shine / สะอาด (1-5)","Standardize / สุขลักษณะ (1-5)","Sustain / สร้างนิสัย (1-5)","Note / หมายเหตุ"],["2026-07-16","Forging","Wanida","3","2","3","2","3",""],["2026-07-07","Machining","Wanida","2","3","2","3","2",""],["2026-07-06","Heat Treatment","Wanida","3","3","2","2","3",""],["2026-07-18","Assembly","Kittipong","4","3","3","4","3",""],["2026-07-23","Maintenance Shop","Wanida","3","4","4","4","3",""],["2026-08-20","Forging","Wanida","3","2","3","3","3",""],["2026-08-12","Machining","Kittipong","3","4","3","4","3",""],["2026-08-19","Heat Treatment","Pannarai","3","3","3","3","4",""],["2026-08-20","Assembly","Pannarai","4","3","4","3","3",""],["2026-08-15","Maintenance Shop","Pannarai","3","4","4","4","4",""],["2026-09-13","Forging","Pannarai","4","3","3","3","4",""],["2026-09-19","Machining","Pannarai","4","3","4","3","3",""],["2026-09-24","Heat Treatment","Kittipong","4","4","3","4","3",""],["2026-09-20","Assembly","Kittipong","4","3","3","4","4",""],["2026-09-22","Maintenance Shop","Pannarai","3","4","3","3","4",""],["2026-10-07","Forging","Kittipong","4","4","4","3","3",""],["2026-10-14","Machining","Kittipong","3","4","3","4","3",""],["2026-10-21","Heat Treatment","Wanida","3","4","4","3","3",""],["2026-10-22","Assembly","Pannarai","4","4","4","5","5",""],["2026-10-11","Maintenance Shop","Pannarai","4","4","4","4","3",""],["2026-11-08","Forging","Pannarai","3","3","3","3","3",""],["2026-11-16","Machining","Wanida","4","3","3","3","4",""],["2026-11-20","Heat Treatment","Pannarai","3","3","4","5","4",""],["2026-11-10","Assembly","Wanida","3","3","4","4","5",""],["2026-11-05","Maintenance Shop","Wanida","3","5","4","4","4",""],["2026-12-10","Forging","Pannarai","4","4","3","5","4",""],["2026-12-11","Machining","Kittipong","4","4","4","4","3",""],["2026-12-05","Heat Treatment","Kittipong","4","4","3","4","4",""],["2026-12-16","Assembly","Pannarai","5","4","4","5","4",""],["2026-12-24","Maintenance Shop","Kittipong","4","4","4","4","4",""]],"5S_Action":[["Date Found / วันที่พบ","Area / พื้นที่","Issue / ปัญหาที่พบ","Owner / ผู้รับผิดชอบ","Due Date / กำหนดเสร็จ","Status / สถานะ"],["2026-12-02","Forging","ไม่มีป้ายชี้บ่งตำแหน่งวางแม่พิมพ์","Narong","2026-12-20","Open"],["2026-12-03","Machining","เศษโลหะใต้เครื่อง CNC","Anan","2026-12-10","Done"],["2026-12-05","Heat Treatment","สายลมพาดทางเดิน","Suriya","2026-12-12","Open"]],"Safety_Incident":[["Date / วันที่","Area / พื้นที่","Type / ประเภท","Description / รายละเอียด","Person / ผู้เกี่ยวข้อง","Action / การแก้ไข","Status / สถานะ"],["2026-08-14","Forging","First Aid","มือถูกขอบชิ้นงานบาด","Anan","จัดหาถุงมือกันบาด","Closed"],["2026-09-30","Machining","Near Miss","ชิ้นงานหลุดจากเครน","Narong","ตรวจสลิงทุกกะ","Closed"],["2026-10-21","Utility","Unsafe Condition","ฝาท่อระบายน้ำชำรุด","Suriya","เปลี่ยนฝาใหม่","Closed"],["2026-11-18","Forging","Near Miss","น้ำมันไฮดรอลิกรั่วบนพื้น","Somchai","ติดตั้งถาดรองน้ำมัน","Open"],["2026-12-09","Assembly","Unsafe Act","ไม่ใส่แว่นขณะเจียร","Wichai","อบรมซ้ำ","Open"]],"LOTO_Audit":[["Date / วันที่","Machine / เครื่อง","Auditor / ผู้ตรวจ","Technician / ช่าง","Result / ผล (Pass/Fail)","Finding / ข้อที่ไม่ผ่าน"],["2026-07-03","L237","Kittipong","Suriya","Pass",""],["2026-07-07","H1115","Kittipong","Somchai","Pass",""],["2026-07-11","F1134","Kittipong","Wichai","Pass",""],["2026-07-15","F1140","Kittipong","Wichai","Pass",""],["2026-07-19","L237","Kittipong","Suriya","Pass",""],["2026-07-23","H1115","Kittipong","Wichai","Pass",""],["2026-08-03","H1115","Kittipong","Somchai","Pass",""],["2026-08-07","F1140","Kittipong","Anan","Fail","ไม่ทดสอบพลังงานเป็นศูนย์"],["2026-08-11","D1118","Kittipong","Wichai","Pass",""],["2026-08-15","F1140","Kittipong","Narong","Pass",""],["2026-08-19","L237","Kittipong","Suriya","Pass",""],["2026-08-23","F1140","Kittipong","Narong","Pass",""],["2026-09-03","F1134","Kittipong","Somchai","Pass",""],["2026-09-07","H1115","Kittipong","Suriya","Fail","ไม่ได้ล็อกวาล์วลม"],["2026-09-11","H1115","Kittipong","Anan","Pass",""],["2026-09-15","F1140","Kittipong","Anan","Fail","ไม่ทดสอบพลังงานเป็นศูนย์"],["2026-09-19","F1140","Kittipong","Prasit","Pass",""],["2026-09-23","D1118","Kittipong","Prasit","Pass",""],["2026-10-03","L237","Kittipong","Anan","Fail","ไม่ทดสอบพลังงานเป็นศูนย์"],["2026-10-07","H1115","Kittipong","Prasit","Pass",""],["2026-10-11","H1115","Kittipong","Narong","Pass",""],["2026-10-15","D1118","Kittipong","Wichai","Pass",""],["2026-10-19","D1118","Kittipong","Anan","Pass",""],["2026-10-23","D1118","Kittipong","Narong","Fail","ไม่ได้ติดป้าย Tag"],["2026-11-03","L237","Kittipong","Anan","Pass",""],["2026-11-07","F1140","Kittipong","Anan","Pass",""],["2026-11-11","D1118","Kittipong","Suriya","Fail","ไม่ทดสอบพลังงานเป็นศูนย์"],["2026-11-15","F1134","Kittipong","Prasit","Pass",""],["2026-11-19","D1118","Kittipong","Narong","Pass",""],["2026-11-23","F1134","Kittipong","Narong","Fail","ไม่ได้ล็อกวาล์วลม"],["2026-12-03","F1140","Kittipong","Prasit","Fail","ไม่ได้ติดป้าย Tag"],["2026-12-07","F1134","Kittipong","Narong","Pass",""],["2026-12-11","F1134","Kittipong","Somchai","Pass",""],["2026-12-15","D1118","Kittipong","Narong","Pass",""],["2026-12-19","F1140","Kittipong","Suriya","Pass",""],["2026-12-23","D1118","Kittipong","Narong","Pass",""]],"Skill_Matrix":[["Technician / ช่าง","Team / ทีม","Hydraulic","Pneumatic","PLC","Electrical Motor","Inverter / Servo","Bearing & Gearbox","Welding","Forging Press"],["TARGET","","3","3","2","3","2","3","2","3"],["Somchai","ME","3","4","0","2","2","4","3","3"],["Anan","ME","3","4","0","1","1","3","3","3"],["Prasit","EE","1","1","4","3","4","1","0","2"],["Wichai","EE","2","1","3","3","3","2","2","1"],["Narong","ME","4","3","1","1","0","3","4","3"],["Suriya","UT","1","2","2","0","2","1","1","0"]],"Training_Plan":[["Technician / ช่าง","Skill / ทักษะ","Current / ระดับปัจจุบัน","Target / เป้าหมาย","Plan Date / กำหนดอบรม","Status / สถานะ"],["Prasit","Hydraulic","1","3","2027-01-15","Planned"],["Somchai","PLC","1","2","2027-01-22","Planned"],["Suriya","Forging Press","0","2","2026-12-05","Done"]]};
+const DEMO = {"5S_Audit":[["Date / วันที่ตรวจ","Area / พื้นที่","Auditor / ผู้ตรวจ","Sort / สะสาง (1-5)","Set in Order / สะดวก (1-5)","Shine / สะอาด (1-5)","Standardize / สุขลักษณะ (1-5)","Sustain / สร้างนิสัย (1-5)","Note / หมายเหตุ"],["2026-07-16","Forging","Wanida","3","2","3","2","3",""],["2026-07-07","Machining","Wanida","2","3","2","3","2",""],["2026-07-06","Heat Treatment","Wanida","3","3","2","2","3",""],["2026-07-18","Assembly","Kittipong","4","3","3","4","3",""],["2026-07-23","Maintenance Shop","Wanida","3","4","4","4","3",""],["2026-08-20","Forging","Wanida","3","2","3","3","3",""],["2026-08-12","Machining","Kittipong","3","4","3","4","3",""],["2026-08-19","Heat Treatment","Pannarai","3","3","3","3","4",""],["2026-08-20","Assembly","Pannarai","4","3","4","3","3",""],["2026-08-15","Maintenance Shop","Pannarai","3","4","4","4","4",""],["2026-09-13","Forging","Pannarai","4","3","3","3","4",""],["2026-09-19","Machining","Pannarai","4","3","4","3","3",""],["2026-09-24","Heat Treatment","Kittipong","4","4","3","4","3",""],["2026-09-20","Assembly","Kittipong","4","3","3","4","4",""],["2026-09-22","Maintenance Shop","Pannarai","3","4","3","3","4",""],["2026-10-07","Forging","Kittipong","4","4","4","3","3",""],["2026-10-14","Machining","Kittipong","3","4","3","4","3",""],["2026-10-21","Heat Treatment","Wanida","3","4","4","3","3",""],["2026-10-22","Assembly","Pannarai","4","4","4","5","5",""],["2026-10-11","Maintenance Shop","Pannarai","4","4","4","4","3",""],["2026-11-08","Forging","Pannarai","3","3","3","3","3",""],["2026-11-16","Machining","Wanida","4","3","3","3","4",""],["2026-11-20","Heat Treatment","Pannarai","3","3","4","5","4",""],["2026-11-10","Assembly","Wanida","3","3","4","4","5",""],["2026-11-05","Maintenance Shop","Wanida","3","5","4","4","4",""],["2026-12-10","Forging","Pannarai","4","4","3","5","4",""],["2026-12-11","Machining","Kittipong","4","4","4","4","3",""],["2026-12-05","Heat Treatment","Kittipong","4","4","3","4","4",""],["2026-12-16","Assembly","Pannarai","5","4","4","5","4",""],["2026-12-24","Maintenance Shop","Kittipong","4","4","4","4","4",""]],"5S_Action":[["Date Found / วันที่พบ","Area / พื้นที่","Issue / ปัญหาที่พบ","Owner / ผู้รับผิดชอบ","Due Date / กำหนดเสร็จ","Status / สถานะ"],["2026-12-02","Forging","ไม่มีป้ายชี้บ่งตำแหน่งวางแม่พิมพ์","Narong","2026-12-20","Open"],["2026-12-03","Machining","เศษโลหะใต้เครื่อง CNC","Anan","2026-12-10","Done"],["2026-12-05","Heat Treatment","สายลมพาดทางเดิน","Suriya","2026-12-12","Open"]],"Safety_Incident":[["Date / วันที่","Area / พื้นที่","Type / ประเภท","Description / รายละเอียด","Person / ผู้เกี่ยวข้อง","Action / การแก้ไข","Status / สถานะ"],["2026-08-14","Forging","First Aid","มือถูกขอบชิ้นงานบาด","Anan","จัดหาถุงมือกันบาด","Closed"],["2026-09-30","Machining","Near Miss","ชิ้นงานหลุดจากเครน","Narong","ตรวจสลิงทุกกะ","Closed"],["2026-10-21","Utility","Unsafe Condition","ฝาท่อระบายน้ำชำรุด","Suriya","เปลี่ยนฝาใหม่","Closed"],["2026-11-18","Forging","Near Miss","น้ำมันไฮดรอลิกรั่วบนพื้น","Somchai","ติดตั้งถาดรองน้ำมัน","Open"],["2026-12-09","Assembly","Unsafe Act","ไม่ใส่แว่นขณะเจียร","Wichai","อบรมซ้ำ","Open"]],"LOTO_Audit":[["Date / วันที่","Machine / เครื่อง","Auditor / ผู้ตรวจ","Technician / ช่าง","Result / ผล (Pass/Fail)","Finding / ข้อที่ไม่ผ่าน"],["2026-07-03","L237","Kittipong","Suriya","Pass",""],["2026-07-07","H1115","Kittipong","Somchai","Pass",""],["2026-07-11","F1134","Kittipong","Wichai","Pass",""],["2026-07-15","F1140","Kittipong","Wichai","Pass",""],["2026-07-19","L237","Kittipong","Suriya","Pass",""],["2026-07-23","H1115","Kittipong","Wichai","Pass",""],["2026-08-03","H1115","Kittipong","Somchai","Pass",""],["2026-08-07","F1140","Kittipong","Anan","Fail","ไม่ทดสอบพลังงานเป็นศูนย์"],["2026-08-11","D1118","Kittipong","Wichai","Pass",""],["2026-08-15","F1140","Kittipong","Narong","Pass",""],["2026-08-19","L237","Kittipong","Suriya","Pass",""],["2026-08-23","F1140","Kittipong","Narong","Pass",""],["2026-09-03","F1134","Kittipong","Somchai","Pass",""],["2026-09-07","H1115","Kittipong","Suriya","Fail","ไม่ได้ล็อกวาล์วลม"],["2026-09-11","H1115","Kittipong","Anan","Pass",""],["2026-09-15","F1140","Kittipong","Anan","Fail","ไม่ทดสอบพลังงานเป็นศูนย์"],["2026-09-19","F1140","Kittipong","Prasit","Pass",""],["2026-09-23","D1118","Kittipong","Prasit","Pass",""],["2026-10-03","L237","Kittipong","Anan","Fail","ไม่ทดสอบพลังงานเป็นศูนย์"],["2026-10-07","H1115","Kittipong","Prasit","Pass",""],["2026-10-11","H1115","Kittipong","Narong","Pass",""],["2026-10-15","D1118","Kittipong","Wichai","Pass",""],["2026-10-19","D1118","Kittipong","Anan","Pass",""],["2026-10-23","D1118","Kittipong","Narong","Fail","ไม่ได้ติดป้าย Tag"],["2026-11-03","L237","Kittipong","Anan","Pass",""],["2026-11-07","F1140","Kittipong","Anan","Pass",""],["2026-11-11","D1118","Kittipong","Suriya","Fail","ไม่ทดสอบพลังงานเป็นศูนย์"],["2026-11-15","F1134","Kittipong","Prasit","Pass",""],["2026-11-19","D1118","Kittipong","Narong","Pass",""],["2026-11-23","F1134","Kittipong","Narong","Fail","ไม่ได้ล็อกวาล์วลม"],["2026-12-03","F1140","Kittipong","Prasit","Fail","ไม่ได้ติดป้าย Tag"],["2026-12-07","F1134","Kittipong","Narong","Pass",""],["2026-12-11","F1134","Kittipong","Somchai","Pass",""],["2026-12-15","D1118","Kittipong","Narong","Pass",""],["2026-12-19","F1140","Kittipong","Suriya","Pass",""],["2026-12-23","D1118","Kittipong","Narong","Pass",""]],"PSIF":[["ลำดับ","รหัสพนักงาน","ชื่อ - นามสกุล","หน่วยงาน / VSM","PSIF (Con) ทำได้","PSIF (Con) ขาด","Near miss ทำได้","Near miss ขาด","PSIF (Behavior) ทำได้","PSIF (Behavior) ขาด","เหลือรวม (เรื่อง)","ประเภทที่ยังขาด","ส่งทั้งหมด","ผ่านเกณฑ์ (อนุมัติ+จบ)","ความคืบหน้า","สถานะ"],["1","DEMO-01","Somchai","Maintenance","3","0","2","0","2","0","0","","8","7","1.00",""],["2","DEMO-02","Anan","Maintenance","2","0","2","0","2","0","0","","6","6","1.00","","",""],["3","DEMO-03","Prasit","Maintenance","1","1","2","0","0","2","3","PSIF (Con), PSIF (Behavior)","5","3","0.50","","",""],["4","DEMO-04","Wichai","Maintenance","2","0","4","0","2","0","0","","9","8","1.00","","",""],["5","DEMO-05","Narong","Maintenance","2","0","1","1","2","0","1","Near miss","5","5","0.83","","",""],["6","DEMO-06","Suriya","Maintenance","0","2","1","1","1","1","4","PSIF (Con), Near miss, PSIF (Behavior)","2","2","0.33","","",""]],"Skill_Matrix":[["Technician / ช่าง","Team / ทีม","Hydraulic","Pneumatic","PLC","Electrical Motor","Inverter / Servo","Bearing & Gearbox","Welding","Forging Press"],["TARGET","","3","3","2","3","2","3","2","3"],["Somchai","ME","3","4","0","2","2","4","3","3"],["Anan","ME","3","4","0","1","1","3","3","3"],["Prasit","EE","1","1","4","3","4","1","0","2"],["Wichai","EE","2","1","3","3","3","2","2","1"],["Narong","ME","4","3","1","1","0","3","4","3"],["Suriya","UT","1","2","2","0","2","1","1","0"]],"Training_Plan":[["Technician / ช่าง","Skill / ทักษะ","Current / ระดับปัจจุบัน","Target / เป้าหมาย","Plan Date / กำหนดอบรม","Status / สถานะ"],["Prasit","Hydraulic","1","3","2027-01-15","Planned"],["Somchai","PLC","1","2","2027-01-22","Planned"],["Suriya","Forging Press","0","2","2026-12-05","Done"]]};
 
 /* ---------- ภาษา ---------- */
 let LANG = 'th';
@@ -198,8 +220,8 @@ function parseCSV(text) {
   if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
   return rows;
 }
-async function loadTab(name) {
-  const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=1&sheet=${encodeURIComponent(name)}`;
+async function loadTab(name, id = SHEET_ID, range = '') {
+  const url = `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=${range ? 0 : 1}&sheet=${encodeURIComponent(name)}${range ? '&range=' + range : ''}`;
   const r = await fetch(url, { cache: 'no-store' });
   if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
   const t = await r.text();
@@ -208,10 +230,21 @@ async function loadTab(name) {
 }
 const TABS = ['5S_Audit', '5S_Action', 'Safety_Incident', 'LOTO_Audit', 'Skill_Matrix', 'Training_Plan'];
 async function loadAll() {
-  if (!SHEET_ID) return DEMO;
-  const out = {};
-  await Promise.all(TABS.map(async t => { out[t] = await loadTab(t); }));
+  const out = { PSIF: DEMO.PSIF };
+  await Promise.all([
+    ...TABS.map(async t => { out[t] = SHEET_ID ? await loadTab(t) : DEMO[t]; }),
+    loadPSIF(out),
+  ]);
   return out;
+}
+/** ชีต PSIF: ถ้าอ่านไม่ได้ ให้ขึ้นข้อความเฉพาะหน้า PSIF หน้าอื่นใช้ได้ตามปกติ */
+async function loadPSIF(out) {
+  if (!PSIF_SHEET_ID) return;
+  try {
+    const [rows, a3] = await Promise.all([loadTab(PSIF_SHEET_TAB, PSIF_SHEET_ID), loadTab(PSIF_SHEET_TAB, PSIF_SHEET_ID, 'A3').catch(() => [])]);
+    out.PSIF = rows;
+    out.psifDate = ((a3[0] || [])[0] || '').match(/\d{1,2}\/\d{1,2}\/\d{4}/);      // "ออกรายงานโดย … · 17/12/2026 09:22 · …"
+  } catch (e) { out.PSIF = []; out.psifErr = e; }
 }
 
 /* ---------- ตัวช่วย ---------- */
@@ -376,6 +409,64 @@ function renderSafety(D) {
   </tbody></table>` : `<div class="empty">${L('ไม่มีรายการไม่ผ่าน 👍', 'No findings 👍')}</div>`;
 }
 
+/* ===================== PSIF =====================
+ * แท็บ "รายคน" ของไฟล์ PSIF_รายคน_Maintenance_….xlsx (ห้ามสลับ/ลบคอลัมน์)
+ *   B รหัส · C ชื่อ · E/G/I ทำได้ของแต่ละประเภท · M ส่งทั้งหมด · N ผ่านเกณฑ์ · A3 วันที่ออกรายงาน
+ *   ยอดที่ขาด/สถานะคิดใหม่จากยอด "ทำได้" เทียบ PSIF_TARGET                                  */
+const PSIF_TYPES = [{ name: 'PSIF (Con)', col: 4 }, { name: 'Near miss', col: 6 }, { name: 'PSIF (Behavior)', col: 8 }];
+function renderPSIF(D) {
+  if (D.psifErr) throw D.psifErr;
+  const rows = body(D['PSIF']);
+  // เฉพาะแถวพนักงาน (ข้ามแถวหัวตาราง / แถวรวม / หมายเหตุ ถ้าวางติดมา)
+  const ppl = rows.filter(r => String(r[1] || '').trim() && PSIF_TYPES.every(t => num(r[t.col]) !== null)).map(r => {
+    const done = PSIF_TYPES.map(t => num(r[t.col]));
+    const gap = done.map(n => Math.max(0, PSIF_TARGET - n));
+    return { code: String(r[1]).trim(), name: String(r[2] || '').trim(), done, gap, need: gap.reduce((a, b) => a + b, 0), sent: num(r[12]) || 0, pass: num(r[13]) || 0 };
+  });
+  if (PSIF_SHEET_ID && !ppl.length) throw new Error(L(`ไม่พบข้อมูลพนักงานในแท็บ "${PSIF_SHEET_TAB}" ของชีต PSIF`, `no employee rows in tab "${PSIF_SHEET_TAB}" of the PSIF sheet`));
+  const set = (id, v) => { document.getElementById(id).textContent = v; };
+  const total = k => ppl.reduce((s, p) => s + p[k], 0);
+  const n = ppl.length, miss = ppl.filter(p => p.need > 0).sort((a, b) => b.need - a.need), ok = n - miss.length;
+  const need = total('need'), sent = total('sent'), pass = total('pass');
+  const pc = (a, b) => (!b ? 0 : a >= b ? 100 : Math.min(99, Math.round(a / b * 100))) + '%';   // ไม่ครบจริงไม่ปัดเป็น 100
+  const none = `<div class="empty">${L('ยังไม่มีข้อมูล', 'No data yet')}</div>`;
+
+  set('ps-ok', n ? `${ok}/${n}` : '–');
+  set('ps-ok-sub', n ? L(`${pc(ok, n)} ของพนักงาน`, `${pc(ok, n)} of the team`) : '');
+  set('ps-miss', n ? miss.length : '–');
+  set('ps-miss-sub', n ? (miss.length ? L('ดูรายชื่อที่ "ต้องตามงาน"', 'see Follow-up') : L('ครบทุกคนแล้ว', 'everyone is on target')) : '');
+  set('ps-need', n ? need : '–');
+  set('ps-need-sub', L(`เป้า ${PSIF_TARGET} เรื่อง/ประเภท/คน/ปี`, `target ${PSIF_TARGET} per type, person and year`));
+  set('ps-pass', n ? pass : '–');
+  set('ps-pass-sub', n ? L(`จากที่ส่ง ${sent} เรื่อง (${pc(pass, sent)})`, `of ${sent} submitted (${pc(pass, sent)})`) : '');
+  const asof = D.psifDate ? toDate(D.psifDate[0]) : null;
+  set('ps-asof', L(`${n} คน`, `${n} people`) + (asof ? ` · ${L('ข้อมูล ณ', 'as of')} ${fmtDate(asof)}` : ''));
+
+  const full = i => ppl.filter(p => p.gap[i] === 0).length;
+  chart('c-ps-type', {
+    type: 'bar',
+    data: { labels: PSIF_TYPES.map((t, i) => [t.name, L(`ครบ ${full(i)}/${n} คน`, `${full(i)}/${n} people`)]), datasets: [
+      { label: L('ทำได้', 'Accepted'), data: PSIF_TYPES.map((t, i) => ppl.reduce((s, p) => s + p.done[i], 0)), backgroundColor: '#0b74ba', borderRadius: 6, maxBarThickness: 56 },
+      { label: L('เป้ารวม', 'Target'), data: PSIF_TYPES.map(() => n * PSIF_TARGET), backgroundColor: '#c9d9e6', borderRadius: 6, maxBarThickness: 56 },
+    ] },
+    options: baseOpts({ scales: { y: { beginAtZero: true, ticks: { precision: 0, color: '#50708a' } }, x: { grid: { display: false }, ticks: { color: '#11324b', font: { family: 'IBM Plex Sans Thai', weight: '600' } } } } }),
+  });
+
+  set('ps-follow-count', n ? L(`${miss.length} คน`, `${miss.length} people`) : '');
+  document.getElementById('t-ps-follow').innerHTML = !n ? none : miss.length ? `<table><thead><tr><th>${L('ชื่อ', 'Name')}</th><th>${L('ยังขาด', 'Still needed')}</th><th class="ctr">${L('รวม', 'Total')}</th></tr></thead><tbody>
+    ${miss.map(p => `<tr><td><b>${esc(p.name)}</b> <span class="muted">${esc(p.code)}</span></td><td>${PSIF_TYPES.map((t, i) => p.gap[i] ? `<span class="pill p-open">${esc(t.name)} ${p.gap[i]}</span>` : '').join(' ')}</td><td class="ctr short">${p.need}</td></tr>`).join('')}
+  </tbody></table>` : `<div class="empty">${L('ครบเป้าทุกคนแล้ว 🎉', 'Everyone is on target 🎉')}</div>`;
+
+  const goal = PSIF_TARGET * PSIF_TYPES.length;
+  document.getElementById('t-ps').innerHTML = !n ? none : `<table><thead><tr><th>#</th><th>${L('รหัส', 'ID')}</th><th>${L('ชื่อ - นามสกุล', 'Name')}</th>
+      ${PSIF_TYPES.map(t => `<th class="ctr">${esc(t.name)}</th>`).join('')}<th class="ctr">${L('ส่งทั้งหมด', 'Submitted')}</th><th class="ctr">${L('ผ่านเกณฑ์', 'Accepted')}</th><th>${L('ความคืบหน้า', 'Progress')}</th><th>${L('สถานะ', 'Status')}</th></tr></thead><tbody>
+    ${ppl.map((p, i) => `<tr><td class="muted">${i + 1}</td><td style="white-space:nowrap">${esc(p.code)}</td><td style="white-space:nowrap"><b>${esc(p.name)}</b></td>
+      ${p.done.map((d, k) => `<td class="ctr${p.gap[k] ? ' short' : ''}">${d}/${PSIF_TARGET}</td>`).join('')}<td class="ctr">${p.sent}</td><td class="ctr">${p.pass}</td>
+      <td style="min-width:110px"><div class="bar"><i style="width:${(goal - p.need) / goal * 100}%"></i></div><small class="muted">${goal - p.need}/${goal}</small></td>
+      <td>${p.need ? `<span class="pill p-open">${L(`ขาด ${p.need}`, `${p.need} short`)}</span>` : `<span class="pill p-done">${L('ครบเป้า', 'On target')}</span>`}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
 /* ===================== SKILL ===================== */
 function renderSkill(D) {
   const rows = D['Skill_Matrix'] || [];
@@ -438,16 +529,18 @@ function renderSkill(D) {
 /* ===================== หน้า / โหลด ===================== */
 let DATA = null, PAGE = '5s';
 function showPage(p) {
-  PAGE = ['5s', 'safety', 'skill'].includes(p) ? p : '5s';
+  PAGE = ['5s', 'safety', 'psif', 'skill'].includes(p) ? p : '5s';
   document.querySelectorAll('section.page').forEach(s => s.classList.toggle('on', s.id === 'page-' + PAGE));
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.page === PAGE));
-  const names = { '5s': '5S PERFORMANCE', safety: 'SAFETY PERFORMANCE', skill: 'TECHNICIAN SKILL MATRIX' };
+  const names = { '5s': '5S PERFORMANCE', safety: 'SAFETY PERFORMANCE', psif: 'PSIF REPORT', skill: 'TECHNICIAN SKILL MATRIX' };
   document.getElementById('title').textContent = names[PAGE];
   if (DATA) renderPage();
 }
 function renderPage() {
+  document.getElementById('err').classList.remove('show');
+  document.getElementById('demo').classList.toggle('show', PAGE === 'psif' ? !PSIF_SHEET_ID : !SHEET_ID);
   try {
-    if (PAGE === '5s') render5S(DATA); else if (PAGE === 'safety') renderSafety(DATA); else renderSkill(DATA);
+    if (PAGE === '5s') render5S(DATA); else if (PAGE === 'safety') renderSafety(DATA); else if (PAGE === 'psif') renderPSIF(DATA); else renderSkill(DATA);
   } catch (e) { showErr(e); }
 }
 function showErr(e) {
@@ -459,8 +552,6 @@ function showErr(e) {
 async function refresh() {
   try {
     DATA = await loadAll();
-    document.getElementById('err').classList.remove('show');
-    document.getElementById('demo').classList.toggle('show', !SHEET_ID);
     renderPage();
   } catch (e) { showErr(e); }
 }
