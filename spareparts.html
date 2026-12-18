@@ -138,6 +138,11 @@ const SHEET_CSV_URL = "";
 /* อัตโนมัติ (แนะนำ): วาง URL เว็บแอป Apps Script (ลงท้าย /exec) ที่นี่
    ข้อมูล สต็อก สีสถานะ และโน้ต จะดึงจาก Google Sheet สด ๆ ทุก 5 นาที */
 const API_URL = "https://script.google.com/macros/s/AKfycbxI1x7hfiEBG-0QvsZkkHREZP_67sOC68e_qznQ_-KQbj9C5Odb-mni7Wb83tYpBAEo/exec";
+/* อะไหล่ PM: data/pm-spareparts.json (ส่งออกจากแอป AppSheet "Spare Part Management")
+   แยกเป็นแท็บของตัวเอง รหัสซ้ำกับอะไหล่เครื่องจักรได้ ไม่ทับกัน
+   รูป: ใช้รูปจาก AppSheet ที่เก็บไว้ใน img/pm/ (ช่อง photo) ถ้าไม่มีใช้รูปของอะไหล่เครื่องจักรรหัสเดียวกัน */
+const PM_URL = "data/pm-spareparts.json";
+let PM = [], PM_DATE = "";
 
 const STATUS = {
   consign: {label:"Consign เติมอัตโนมัติ", color:"var(--s-consign)"},
@@ -148,7 +153,9 @@ const STATUS = {
 
 
 let DATA = [], activeStatus = new Set(), CAT = "";
-const CATS = {machine:"อะไหล่เครื่องจักร", oil:"น้ำมัน / สารเคมี"};
+const CATS = {machine:"อะไหล่เครื่องจักร", oil:"น้ำมัน / สารเคมี", pm:"อะไหล่ PM"};
+const uid=d=>(d.category==="pm"?"pm:":"")+d.item;
+const sub=d=>d.category==="pm"?d.group:d.machine;   // ตัวกรองที่สอง: แท็บ PM กรองตามกลุ่ม ที่เหลือกรองตามเครื่องจักร
 
 /* ---------- อ่าน CSV (รองรับเครื่องหมายคำพูดและจุลภาคในข้อความ) ---------- */
 function parseCSV(text){
@@ -190,6 +197,11 @@ const PH=`<svg class="ph" width="64" height="64" viewBox="0 0 24 24" fill="none"
 async function load(){
   try{ DATA=await (await fetch(DATA_URL+"?t="+Date.now())).json(); }
   catch(e){ console.error(e); count.textContent="โหลดข้อมูลไม่สำเร็จ: ตรวจว่ามีไฟล์ "+DATA_URL; return; }
+  if(!PM.length){
+    try{ const p=await (await fetch(PM_URL+"?t="+Date.now())).json();
+      PM=(p.items||[]).map(x=>Object.assign({},x,{category:"pm",section:""})); PM_DATE=p.updated||""; }
+    catch(e){ console.error("PM", e); }
+  }
   const byId=Object.fromEntries(DATA.map(d=>[d.item,d]));
   const merge=rows=>rows.filter(x=>x.item).forEach(x=>{
     const d=byId[String(x.item).trim()];
@@ -215,15 +227,17 @@ async function load(){
   const keepM=machine.value; buildFilters(); machine.value=keepM; render();
 }
 function prep(){
-  DATA=DATA.filter(d=>d.item);
-  DATA.forEach(d=>{ for(const k of ["description","section","machine","consumption","min","max","stock","price","status","replace","note","image","location"]) d[k]=d[k]??""; d.status=String(d.status).toLowerCase(); });
+  DATA=DATA.filter(d=>d.item && d.category!=="pm");
+  const img=Object.fromEntries(DATA.filter(d=>d.image).map(d=>[d.item,d.image]));
+  PM.forEach(d=>{ d.image=d.photo||img[d.item]||""; });   // รูปจาก AppSheet ก่อน ถ้าไม่มีใช้รูปอะไหล่เครื่องจักรรหัสเดียวกัน
+  DATA=DATA.concat(PM);
+  DATA.forEach(d=>{ for(const k of ["description","section","machine","consumption","min","max","stock","price","status","replace","note","image","location","group","vendor"]) d[k]=d[k]??""; d.status=String(d.status).toLowerCase(); });
 }
 
 function buildFilters(){
   tabs.innerHTML=[["","ทั้งหมด"],...Object.entries(CATS)].map(([k,l])=>`<button class="tab ${k===CAT?"on":""}" data-c="${k}">${l} <small>${k?DATA.filter(d=>d.category===k).length:DATA.length}</small></button>`).join("");
-  tabs.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{ CAT=b.dataset.c; tabs.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b)); render(); });
-  const ms=[...new Set(DATA.map(d=>d.machine).filter(Boolean))].sort();
-  machine.innerHTML='<option value="">ทุกเครื่องจักร</option>'+ms.map(m=>`<option>${esc(m)}</option>`).join("");
+  tabs.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{ CAT=b.dataset.c; tabs.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x===b)); fillMachine(); LIMIT=120; render(); });
+  fillMachine();
   chips.innerHTML=`<button class="chip" data-low="1">⚠️ ต่ำกว่าจุดสั่งซื้อ</button><button class="chip" data-s="noimg">📷 ยังไม่มีรูป</button>`+
     Object.entries(STATUS).map(([k,s])=>`<button class="chip" data-s="${k}"><span class="dot" style="background:${s.color}"></span>${s.label}</button>`).join("");
   activeStatus.clear();
@@ -234,27 +248,37 @@ function buildFilters(){
   });
 }
 
+/* ตัวเลือกที่สอง: แท็บอะไหล่ PM = กลุ่มอะไหล่จาก AppSheet, แท็บอื่น = เครื่องจักร */
+function fillMachine(){
+  const keep=machine.value, pm=CAT==="pm";
+  const ms=[...new Set(DATA.filter(d=>pm?d.category==="pm":d.category!=="pm").map(sub).filter(Boolean))].sort();
+  machine.innerHTML=`<option value="">${pm?"ทุกกลุ่มอะไหล่ PM":"ทุกเครื่องจักร"}</option>`+ms.map(m=>`<option>${esc(m)}</option>`).join("");
+  machine.value=ms.includes(keep)?keep:"";
+}
+
 function render(){
   const q=document.getElementById("q").value.trim().toLowerCase();
   const m=machine.value;
   const st=[...activeStatus].filter(k=>k!=="low"&&k!=="noimg");
   let list=DATA.filter(d=>{
     if(CAT && d.category!==CAT) return false;
-    if(m && d.machine!==m) return false;
+    if(m && sub(d)!==m) return false;
     if(st.length && !st.includes(d.status)) return false;
     if(activeStatus.has("low") && !isLow(d)) return false;
     if(activeStatus.has("noimg") && d.image) return false;
-    if(q){ const hay=[d.item,d.description,d.machine,d.section,d.replace,d.note,d.location].join(" ").toLowerCase(); if(!q.split(/\s+/).every(w=>hay.includes(w))) return false; }
+    if(q){ const hay=[d.item,d.name,d.description,d.machine,d.section,d.replace,d.note,d.location,d.group,d.vendor].join(" ").toLowerCase(); if(!q.split(/\s+/).every(w=>hay.includes(w))) return false; }
     return true;
   });
   if(sort.value==="low") list.sort((a,b)=>(num(a.stock)??1e9)-(num(b.stock)??1e9));
   else list.sort((a,b)=>(a.category||"").localeCompare(b.category||"")||a.item.localeCompare(b.item));
 
-  count.textContent=`แสดง ${list.length} จาก ${DATA.length} รายการ`+(LIVEMSG?` · ${LIVEMSG}`:LIVE?` · 🟢 ข้อมูลสดจาก Google Sheet (โหลดล่าสุด ${new Date(LIVE).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})})`:` · ยอดสต็อก ณ ${STOCK_DATE}`);
+  const pmDate=PM_DATE?new Date(PM_DATE).toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"numeric"}):"";
+  if(CAT==="pm"){ count.textContent=`แสดง ${list.length} จาก ${PM.length} รายการ · อะไหล่ PM จาก AppSheet (ข้อมูล ณ ${pmDate})`; }
+  else count.textContent=`แสดง ${list.length} จาก ${DATA.length} รายการ`+(LIVEMSG?` · ${LIVEMSG}`:LIVE?` · 🟢 ข้อมูลสดจาก Google Sheet (โหลดล่าสุด ${new Date(LIVE).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})})`:` · ยอดสต็อก ณ ${STOCK_DATE}`);
   const shown=list.slice(0,LIMIT);
   grid.innerHTML=list.length?shown.map(d=>{
     const s=STATUS[d.status], img=imgURL(d.image);
-    return `<div class="card ${d.status==="cancel"?"dim":""}" data-id="${esc(d.item)}">
+    return `<div class="card ${d.status==="cancel"?"dim":""}" data-id="${esc(uid(d))}">
       <div class="img">${img?`<img loading="lazy" src="${esc(img)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{innerHTML:PH}))">`:PH}</div>
       ${s?`<span class="badge" style="background:${s.color}">${s.label}</span>`:""}
       ${isLow(d)?`<span class="lowtag">สต็อกต่ำ</span>`:""}
@@ -271,7 +295,8 @@ function render(){
 }
 
 function openDetail(id){
-  const d=DATA.find(x=>x.item===id); if(!d) return;
+  const d=DATA.find(x=>uid(x)===id)||DATA.find(x=>x.item===id); if(!d) return;
+  const pm=d.category==="pm";
   const s=STATUS[d.status], img=imgURL(d.image);
   const stock=num(d.stock), max=num(d.max), min=num(d.min);
   const pct=max?Math.min(100,(stock||0)/max*100):0;
@@ -284,8 +309,9 @@ function openDetail(id){
       <h2>${esc(d.item)}</h2>
       <p class="d">${esc(d.description)}</p>
       <dl>
-        ${row(LIVE?"คงเหลือ":`คงเหลือ (ณ ${STOCK_DATE})`,d.stock)}${row("Min (จุดสั่งซื้อ)",d.min)}${row("Max",d.max)}
-        ${row("ใช้/เดือน",d.consumption)}${row(d.category==="oil"?"จุดใช้งาน":"เครื่องจักร",d.machine)}${row("แผนก",d.section)}${row("จุดเบิก",d.location)}
+        ${row(pm?"คงเหลือ (AppSheet)":LIVE?"คงเหลือ":`คงเหลือ (ณ ${STOCK_DATE})`,d.stock)}${row("Min (จุดสั่งซื้อ)",d.min)}${row("Max",d.max)}
+        ${row("ใช้/เดือน",d.consumption)}${row(d.category==="oil"?"จุดใช้งาน":"เครื่องจักร",d.machine)}${row("แผนก",d.section)}${row(pm?"ที่เก็บ":"จุดเบิก",d.location)}
+        ${pm?row("ชื่อ",d.name)+row("กลุ่ม",d.group)+row("ผู้ขาย",d.vendor)+row("Level",d.level):""}
         ${d.price?`<dt>ราคา/หน่วย</dt><dd>฿${Number(num(d.price)).toLocaleString()}</dd>`:""}
       </dl>
       ${max?`<div class="bar"><i style="width:${pct}%;background:${isLow(d)?"var(--s-pr)":"var(--s-control)"}"></i></div>
