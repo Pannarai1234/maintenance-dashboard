@@ -84,6 +84,49 @@
   .bar i{display:block;height:100%}
   .note{margin-top:14px;background:#fffbea;border:1px solid #fde68a;border-radius:12px;padding:10px 12px;font-size:14px}
   .note a{color:var(--blue);cursor:pointer;font-weight:600}
+  /* แก้ไขข้อมูล */
+  .editbtn{margin-top:16px;width:100%;padding:11px;border-radius:12px;border:1px solid var(--blue);background:#fff;color:var(--blue);font:inherit;font-weight:600;cursor:pointer}
+  .editbtn:hover{background:var(--blue-soft)}
+  /* เบิกอะไหล่ (ฟอร์มเดียวกับ AppSheet) */
+  .wdbtn{margin-top:16px;width:100%;padding:13px;border-radius:12px;border:none;background:var(--blue);color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+  .wdbtn+.editbtn{margin-top:8px}
+  .histbtn{margin-left:auto;background:#fff;border:1px solid var(--line);color:var(--navy);border-radius:10px;padding:9px 14px;font:inherit;font-weight:600;cursor:pointer}
+  .reasons{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .reasons button{padding:11px 6px;border:1px solid var(--line);background:#f4f6f9;border-radius:8px;font:inherit;font-size:14px;color:var(--navy);cursor:pointer}
+  .reasons button.on{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+  .stepper{display:flex;align-items:center;gap:8px}
+  .stepper input{text-align:center;font-size:20px;font-weight:700}
+  .stepper button{width:46px;height:44px;flex:none;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:22px;cursor:pointer;color:var(--navy)}
+  .readonly{font-size:15px;color:var(--navy);padding:9px 11px;background:#f4f6f9;border-radius:10px}
+  .after{font-size:14px;color:var(--muted)} .after b{color:var(--navy)}
+  .erp{margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:12px}
+  .erph{font-weight:700;color:var(--navy);margin-bottom:8px}
+  .erp .sub{color:var(--muted);font-size:13px}
+  .erps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+  .erps div{background:#f4f6f9;border-radius:10px;padding:8px;text-align:center;font-size:12px;color:var(--muted)}
+  .erps b{display:block;font-size:20px;color:var(--navy)}
+  .erpt{width:100%;border-collapse:collapse;font-size:13px}
+  .erpt th{text-align:left;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:4px}
+  .erpt td{padding:4px;border-bottom:1px solid #f0f2f5}
+  .hist{display:grid;gap:8px;max-height:60vh;overflow:auto}
+  .hist .row{border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px;display:grid;grid-template-columns:1fr auto;gap:2px 10px}
+  .hist .row.cx{opacity:.5}
+  .hist .q{font-weight:700;font-size:16px;text-align:right}
+  .hist .q.out{color:#b91c1c} .hist .q.in{color:#047857}
+  .hist .sub{color:var(--muted);font-size:12px}
+  .hist .undo{grid-column:2;justify-self:end;background:none;border:none;color:var(--blue);cursor:pointer;font:inherit;font-size:12px;padding:0}
+  .editform{display:grid;gap:10px}
+  .editform label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+  .editform input,.editform textarea{font:inherit;font-size:15px;color:var(--navy);padding:9px 11px;border:1px solid var(--line);border-radius:10px;width:100%;resize:vertical}
+  .editform input:focus,.editform textarea:focus{outline:2px solid var(--blue);border-color:transparent}
+  .editform .hint{font-size:12px;color:var(--muted);background:#f4f6f9;border-radius:8px;padding:7px 10px}
+  .editform .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+  .editform .primary{background:var(--blue);color:#fff;border:none;border-radius:10px;padding:10px 20px;font:inherit;font-weight:600;cursor:pointer}
+  .editform .primary:disabled{opacity:.6;cursor:wait}
+  .editform .ghost{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 16px;font:inherit;cursor:pointer;color:var(--navy)}
+  .msg{margin-top:12px;border-radius:10px;padding:9px 12px;font-size:14px}
+  .msg.ok{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46}
+  .msg.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
   @media (max-width:700px){.sheet{grid-template-columns:1fr}.sheet .pic{min-height:220px}}
 </style>
 </head>
@@ -95,6 +138,7 @@
     <h1>SPARE PARTS</h1>
     <p>Tooling &amp; Spare Parts · คลังอะไหล่</p>
   </div>
+  <button class="histbtn" id="histBtn" onclick="openHistory()" hidden>📋 ประวัติการเบิก</button>
 </header>
 
 <div class="wrap">
@@ -142,7 +186,7 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxI1x7hfiEBG-0QvsZkkHRE
    แยกเป็นแท็บของตัวเอง รหัสซ้ำกับอะไหล่เครื่องจักรได้ ไม่ทับกัน
    รูป: ใช้รูปจาก AppSheet ที่เก็บไว้ใน img/pm/ (ช่อง photo) ถ้าไม่มีใช้รูปของอะไหล่เครื่องจักรรหัสเดียวกัน */
 const PM_URL = "data/pm-spareparts.json";
-let PM = [], PM_DATE = "";
+let PM = [], PM_DATE = "", PM_LIVE = false;
 
 const STATUS = {
   consign: {label:"Consign เติมอัตโนมัติ", color:"var(--s-consign)"},
@@ -223,6 +267,17 @@ async function load(){
     try{ const r=await fetch(SHEET_CSV_URL+(SHEET_CSV_URL.includes("?")?"&":"?")+"t="+Date.now()); merge(parseCSV(await r.text())); LIVE=LIVE||new Date().toISOString(); }
     catch(e){ console.error(e); }
   }
+  // อะไหล่ PM แบบสดจากชีต AppSheet (ถ้าดึงไม่ได้ ใช้ข้อมูลในไฟล์ไปก่อน)
+  if(API_URL){
+    try{
+      const pj=await (await fetch(API_URL+"?action=pm&t="+Date.now())).json();
+      if(pj.items&&pj.items.length){
+        const old=Object.fromEntries(PM.map(d=>[d.item,d]));
+        PM=pj.items.map(x=>Object.assign({},old[x.item]||{},x,{category:"pm",section:""}));
+        PM_DATE=pj.updated; PM_LIVE=true;
+      }
+    }catch(e){ console.error("PM live",e); }
+  }
   prep();
   const keepM=machine.value; buildFilters(); machine.value=keepM; render();
 }
@@ -273,7 +328,7 @@ function render(){
   else list.sort((a,b)=>(a.category||"").localeCompare(b.category||"")||a.item.localeCompare(b.item));
 
   const pmDate=PM_DATE?new Date(PM_DATE).toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"numeric"}):"";
-  if(CAT==="pm"){ count.textContent=`แสดง ${list.length} จาก ${PM.length} รายการ · อะไหล่ PM จาก AppSheet (ข้อมูล ณ ${pmDate})`; }
+  if(CAT==="pm"){ count.textContent=`แสดง ${list.length} จาก ${PM.length} รายการ · อะไหล่ PM จาก AppSheet `+(PM_LIVE?`🟢 ข้อมูลสด (โหลดล่าสุด ${new Date(PM_DATE).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})})`:`(ข้อมูล ณ ${pmDate})`); }
   else count.textContent=`แสดง ${list.length} จาก ${DATA.length} รายการ`+(LIVEMSG?` · ${LIVEMSG}`:LIVE?` · 🟢 ข้อมูลสดจาก Google Sheet (โหลดล่าสุด ${new Date(LIVE).toLocaleTimeString("th-TH",{hour:"2-digit",minute:"2-digit"})})`:` · ยอดสต็อก ณ ${STOCK_DATE}`);
   const shown=list.slice(0,LIMIT);
   grid.innerHTML=list.length?shown.map(d=>{
@@ -294,7 +349,7 @@ function render(){
   grid.querySelectorAll(".card").forEach(c=>c.onclick=()=>openDetail(c.dataset.id));
 }
 
-function openDetail(id){
+function openDetail(id, msg){
   const d=DATA.find(x=>uid(x)===id)||DATA.find(x=>x.item===id); if(!d) return;
   const pm=d.category==="pm";
   const s=STATUS[d.status], img=imgURL(d.image);
@@ -318,9 +373,169 @@ function openDetail(id){
       <div style="font-size:13px;color:var(--muted)">${isLow(d)?"⚠️ ถึงจุดสั่งซื้อแล้ว":"สต็อกปกติ"}</div>`:""}
       ${d.replace?`<div class="note">🔁 ใช้รหัสทดแทน: <a onclick="openDetail('${esc(d.replace)}')">${esc(d.replace)}</a></div>`:""}
       ${d.note?`<div class="note">📝 ${esc(d.note)}</div>`:""}
+      ${msg?`<div class="msg ${msg.ok?"ok":"err"}">${msg.html}</div>`:""}
+      ${API_URL?`<div class="erp" id="erpUse"><div class="erph">📊 ประวัติเบิกจาก ERP</div><div class="sub">กำลังโหลด…</div></div>`:""}
+      ${API_URL?`<button class="wdbtn" onclick="withdrawForm('${esc(uid(d))}')">📦 เบิก / รับอะไหล่</button>
+      <button class="editbtn" onclick="editDetail('${esc(uid(d))}')">✏️ แก้ไขข้อมูล</button>`:""}
     </div>`;
   modal.classList.add("open");
+  if(API_URL) loadErpUsage(d.item);
 }
+
+/* ประวัติเบิกจาก ERP (MRO.xlsx ใน SharePoint · Maintenance Machine · Address 2006) */
+const ERP_CACHE={};
+async function loadErpUsage(item){
+  const box=()=>document.getElementById("erpUse");
+  try{
+    const j=ERP_CACHE[item]||(ERP_CACHE[item]=await (await fetch(API_URL+"?action=usage&item="+encodeURIComponent(item))).json());
+    const el=box(); if(!el) return;
+    if(!j.recent||!j.recent.length){ el.innerHTML=`<div class="erph">📊 ประวัติเบิกจาก ERP</div><div class="sub">ไม่มีการเบิกในข้อมูล ERP</div>`; return; }
+    const dt=s=>new Date(s+"T00:00:00").toLocaleDateString("th-TH",{day:"numeric",month:"short",year:"2-digit"});
+    el.innerHTML=`<div class="erph">📊 ประวัติเบิกจาก ERP</div>
+      <div class="erps"><div><b>${j.qty12}</b>ใช้ 12 เดือน</div><div><b>${j.perMonth}</b>เฉลี่ย/เดือน</div><div><b>${j.times12}</b>ครั้งที่เบิก</div></div>
+      <table class="erpt"><tr><th>วันที่</th><th>จำนวน</th><th>เครื่อง</th><th>ไลน์</th></tr>
+      ${j.recent.slice(0,8).map(r=>`<tr><td>${dt(r.date)}</td><td>${r.qty}</td><td>${esc(r.machine)}</td><td>${esc(r.wc)}</td></tr>`).join("")}</table>`;
+  }catch(e){ const el=box(); if(el) el.querySelector(".sub").textContent="โหลดประวัติจาก ERP ไม่สำเร็จ"; }
+}
+
+/* =====================================================================
+   แก้ไขข้อมูลอะไหล่ → ส่งไปที่ Apps Script (doPost ใน API_URL) ซึ่งเขียนลงชีตจริง
+   ทุกการแก้ไขถูกบันทึกในแท็บ EditLog ของชีตอะไหล่ (ใคร · เมื่อไหร่ · ค่าเดิม → ค่าใหม่)
+   ===================================================================== */
+const EDIT_FIELDS = {
+  machine: [["description","รายละเอียด","text"],["machine","เครื่องจักร","text"],["stock","คงเหลือ","num"],["min","Min","num"],["max","Max","num"],["price","ราคา/หน่วย","num"]],
+  oil:     [["description","รายละเอียด","text"],["machine","จุดใช้งาน","text"],["stock","คงเหลือ","num"],["min","Min","num"],["max","Max","num"],["price","ราคา/หน่วย","num"]],
+  pm:      [["name","ชื่อ","text"],["description","รายละเอียด","text"],["location","ที่เก็บ","text"],["stock","คงเหลือ","num"],["min","Min","num"],["max","Max","num"],["price","ราคา/หน่วย","num"]],
+};
+function editDetail(id){
+  const d=DATA.find(x=>uid(x)===id); if(!d) return;
+  const info=sheet.querySelector(".info");
+  const F=EDIT_FIELDS[d.category]||EDIT_FIELDS.machine;
+  info.innerHTML=`
+    <button class="close" onclick="closeDetail()">×</button>
+    <h2>✏️ ${esc(d.item)}</h2>
+    <p class="d">แก้แล้วกดบันทึก ข้อมูลจะเปลี่ยนในชีตจริงทันที</p>
+    <form class="editform" onsubmit="saveEdit(event,'${esc(id)}')">
+      ${F.map(([k,l,t])=>`<label>${l}${t==="text"&&k==="description"
+        ?`<textarea name="${k}" rows="2">${esc(d[k]??"")}</textarea>`
+        :`<input name="${k}" ${t==="num"?'inputmode="decimal"':""} value="${esc(d[k]??"")}">`}</label>`).join("")}
+      ${d.category==="pm"?`<div class="hint">คงเหลือ: ระบบจะเพิ่มรายการ "ปรับยอด" ที่อนุมัติแล้วใน AppSheet ให้ยอดตรงกับที่ใส่</div>`:""}
+      <div class="msg err" id="editErr" hidden></div>
+      <div class="actions"><button type="button" class="ghost" onclick="openDetail('${esc(id)}')">ยกเลิก</button><button type="submit" class="primary" id="editSave">บันทึก</button></div>
+    </form>`;
+}
+async function saveEdit(ev,id){
+  ev.preventDefault();
+  const d=DATA.find(x=>uid(x)===id); if(!d) return;
+  const f=ev.target, err=document.getElementById("editErr"), btn=document.getElementById("editSave");
+  const changes={};
+  (EDIT_FIELDS[d.category]||EDIT_FIELDS.machine).forEach(([k])=>{
+    const v=f[k].value.trim(); if(v!==String(d[k]??"").trim()) changes[k]=v;
+  });
+  const fail=m=>{ err.textContent=m; err.hidden=false; btn.disabled=false; btn.textContent="บันทึก"; };
+  if(!Object.keys(changes).length) return fail("ยังไม่ได้เปลี่ยนอะไร");
+  btn.disabled=true; btn.textContent="กำลังบันทึก…"; err.hidden=true;
+  try{
+    const r=await (await fetch(API_URL,{method:"POST",body:JSON.stringify({category:d.category,item:d.item,changes})})).json();
+    if(!r.ok) return fail("❌ "+(r.error||"บันทึกไม่สำเร็จ"));
+    // อัปเดตบนหน้าเว็บทันที (รอบรีเฟรชถัดไปจะดึงค่าจริงจากชีตอีกครั้ง)
+    (r.changed||[]).forEach(c=>{ d[c.field]=String(c.value); });
+    render();
+    const done=(r.changed||[]).length?`✅ บันทึกแล้ว ${(r.changed||[]).length} ช่อง`:"ไม่มีอะไรเปลี่ยนในชีต";
+    const skip=(r.skipped||[]).length?`<br>⚠️ แก้ไม่ได้: ${r.skipped.map(esc).join(", ")}`:"";
+    openDetail(id,{ok:true,html:done+skip});
+  }catch(e){ console.error(e); fail("❌ เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง"); }
+}
+/* =====================================================================
+   เบิก / รับอะไหล่ — ช่องเหมือนฟอร์ม Inventory ใน AppSheet
+   ตัดสต็อกทันที · PM เขียนลงตาราง Inventory ของ AppSheet · เครื่องจักร/น้ำมัน ตัดช่องคงเหลือในชีต
+   ทุกรายการบันทึกในแท็บ WithdrawLog และยกเลิกย้อนได้จาก "ประวัติการเบิก"
+   ===================================================================== */
+const REASONS = ["Breakdown ซ่อมเครื่องจักร","AM & PM การบำรุงรักษา","PSIF ป้องกันอุบัติเหตุ","RECEIVE PARTS"];
+if(API_URL) document.getElementById("histBtn").hidden=false;
+function withdrawForm(id){
+  const d=DATA.find(x=>uid(x)===id); if(!d) return;
+  WD_REASON="";
+  const info=sheet.querySelector(".info");
+  const now=new Date().toLocaleString("th-TH",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  info.innerHTML=`
+    <button class="close" onclick="closeDetail()">×</button>
+    <h2>📦 เบิก / รับอะไหล่</h2>
+    <p class="d">${esc(d.description)}</p>
+    <form class="editform" id="wdForm" onsubmit="saveWithdraw(event,'${esc(id)}')">
+      <label>รหัสอะไหล่ (Item ID)<div class="readonly">${esc(d.item)}</div></label>
+      <label>วันเวลา<div class="readonly">${now}</div></label>
+      <label>คงเหลือ (Total stock available)<div class="readonly">${esc(d.stock===""?"-":d.stock)}</div></label>
+      <label>จำนวน (Amount) *
+        <div class="stepper"><button type="button" onclick="stepQty(-1)">−</button><input name="qty" id="wdQty" inputmode="numeric" value="1" oninput="wdPreview('${esc(id)}')"><button type="button" onclick="stepQty(1)">+</button></div>
+      </label>
+      <label>เหตุผลในการเบิก (Reason) *
+        <div class="reasons">${REASONS.map(r=>`<button type="button" data-r="${esc(r)}" onclick="pickReason(this,'${esc(id)}')">${esc(r)}</button>`).join("")}</div>
+      </label>
+      <label>ใช้กับเครื่องไหน * <span style="font-size:12px">เช่น G2069 ไม่ต้องใส่ขีด ' - '</span><input name="machine" required autocomplete="off" value="${esc(localStorage.getItem("spMachine")||"")}" placeholder="G2069"></label>
+      <label>ชื่อผู้เบิก *<input name="name" required maxlength="60" value="${esc(localStorage.getItem("spName")||"")}" placeholder="ชื่อ-นามสกุล"></label>
+      <div class="after" id="wdAfter"></div>
+      <div class="msg err" id="wdErr" hidden></div>
+      <div class="actions"><button type="button" class="ghost" onclick="openDetail('${esc(id)}')">ยกเลิก</button><button type="submit" class="primary" id="wdSave">บันทึก</button></div>
+    </form>`;
+  wdPreview(id);
+}
+let WD_REASON="";
+function pickReason(b,id){ WD_REASON=b.dataset.r; b.parentNode.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); wdPreview(id); }
+function stepQty(n){ const q=document.getElementById("wdQty"); q.value=Math.max(1,(parseInt(q.value)||0)+n); q.dispatchEvent(new Event("input")); }
+function wdPreview(id){
+  const d=DATA.find(x=>uid(x)===id), el=document.getElementById("wdAfter"); if(!d||!el) return;
+  const q=parseInt(document.getElementById("wdQty").value)||0, s=num(d.stock);
+  if(s==null||!WD_REASON){ el.innerHTML=""; return; }
+  const after=WD_REASON==="RECEIVE PARTS"?s+q:s-q;
+  el.innerHTML=after<0?`<span style="color:#b91c1c">⚠️ ของไม่พอ คงเหลือ ${s}</span>`:`หลังบันทึกคงเหลือ <b>${after}</b>`;
+}
+async function saveWithdraw(ev,id){
+  ev.preventDefault();
+  const d=DATA.find(x=>uid(x)===id); if(!d) return;
+  const f=ev.target, err=document.getElementById("wdErr"), btn=document.getElementById("wdSave");
+  const fail=m=>{ err.textContent=m; err.hidden=false; btn.disabled=false; btn.textContent="บันทึก"; };
+  if(!WD_REASON) return fail("กรุณาเลือกเหตุผลในการเบิก");
+  const qty=parseInt(f.qty.value); if(!(qty>0)) return fail("จำนวนต้องมากกว่า 0");
+  const name=f.name.value.trim(), machine=f.machine.value.trim();
+  localStorage.setItem("spName",name); localStorage.setItem("spMachine",machine);
+  btn.disabled=true; btn.textContent="กำลังบันทึก…"; err.hidden=true;
+  try{
+    const r=await (await fetch(API_URL,{method:"POST",body:JSON.stringify({action:"withdraw",category:d.category,item:d.item,qty,machine,reason:WD_REASON,name})})).json();
+    if(!r.ok) return fail("❌ "+(r.error||"บันทึกไม่สำเร็จ"));
+    d.stock=String(r.after); render();
+    const recv=WD_REASON==="RECEIVE PARTS";
+    WD_REASON="";
+    openDetail(id,{ok:true,html:`✅ ${recv?"รับเข้า":"เบิก"} ${qty} ชิ้นแล้ว · คงเหลือ ${r.after} <a style="margin-left:8px;cursor:pointer;text-decoration:underline" onclick="undoWithdraw('${esc(r.id)}','${esc(id)}')">ยกเลิกรายการนี้</a>`});
+  }catch(e){ console.error(e); fail("❌ เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง"); }
+}
+async function undoWithdraw(wid,id){
+  if(!confirm("ยกเลิกรายการ "+wid+" และคืนยอดกลับ?")) return;
+  try{
+    const r=await (await fetch(API_URL,{method:"POST",body:JSON.stringify({action:"undo",id:wid,name:localStorage.getItem("spName")||""})})).json();
+    if(!r.ok) return alert("❌ "+(r.error||"ยกเลิกไม่สำเร็จ"));
+    const d=id&&DATA.find(x=>uid(x)===id);
+    if(d){ d.stock=String(r.after); render(); openDetail(id,{ok:true,html:`↩️ ยกเลิกแล้ว · คงเหลือ ${r.after}`}); }
+    else openHistory();
+  }catch(e){ alert("❌ เชื่อมต่อไม่สำเร็จ"); }
+}
+async function openHistory(){
+  sheet.innerHTML=`<div class="info" style="grid-column:1/-1"><button class="close" onclick="closeDetail()">×</button><h2>📋 ประวัติการเบิก</h2><p class="d">กำลังโหลด…</p></div>`;
+  modal.classList.add("open");
+  try{
+    const j=await (await fetch(API_URL+"?action=withdrawals&t="+Date.now())).json();
+    const L=j.items||[];
+    sheet.querySelector(".d").textContent=L.length?`ล่าสุด ${L.length} รายการ`:"ยังไม่มีการเบิกจากเว็บ";
+    sheet.querySelector(".info").insertAdjacentHTML("beforeend",`<div class="hist">${L.map(w=>{
+      const q=Number(w.qty), cx=!/^(เบิกแล้ว|รับเข้าแล้ว)$/.test(w.status);
+      return `<div class="row ${cx?"cx":""}">
+        <div><b>${esc(w.item)}</b> ${esc(String(w.description).slice(0,50))}</div><div class="q ${q<0?"out":"in"}">${q>0?"+":""}${esc(w.qty)}</div>
+        <div class="sub">${esc(w.time)} · ${esc(w.name)} · ${esc(w.machine)} · ${esc(w.reason)}${cx?" · "+esc(w.status):""}</div>
+        ${cx?"":`<button class="undo" onclick="undoWithdraw('${esc(w.id)}')">ยกเลิก</button>`}
+      </div>`;}).join("")}</div>`);
+  }catch(e){ sheet.querySelector(".d").textContent="❌ โหลดประวัติไม่สำเร็จ"; }
+}
+
 function closeDetail(){ modal.classList.remove("open"); }
 modal.onclick=e=>{ if(e.target===modal) closeDetail(); };
 document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeDetail(); });
